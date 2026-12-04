@@ -56,10 +56,21 @@ class QuotaStatus:
 _AUTH_CODES: "OrderedDict[str, AuthorizationGrant]" = OrderedDict()
 _ACCESS_TOKENS: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
 _FREE_USAGE_COUNTS: "OrderedDict[str, int]" = OrderedDict()
-_PRO_KEY_SECRET = os.environ.get(
-    "CLAUSEGUARD_PRO_SECRET",
-    "cg-hmac-v1-pro-signing-secret-9a8b7c6d5e4f3a2b1c",
-).encode("utf-8")
+_EPHEMERAL_DEV_SECRET: bytes = secrets.token_bytes(32)
+_AUTH_CODE_TTL_SECONDS = 300
+_ACCESS_TOKEN_TTL_SECONDS = 3600
+
+
+def _get_pro_key_secret() -> bytes | None:
+    """Return signing secret; fail closed (None) in production if CLAUSEGUARD_PRO_SECRET is unset."""
+    env_secret = os.environ.get("CLAUSEGUARD_PRO_SECRET", "").strip()
+    if env_secret:
+        return env_secret.encode("utf-8")
+    if _is_prod_runtime():
+        return None
+    return _EPHEMERAL_DEV_SECRET
+
+
 _TEST_FIXTURE_PRO_KEYS: frozenset[str] = frozenset({
     "cg_pro_enterprise_2026",
     "cg_pro_live_key",
@@ -72,14 +83,17 @@ _VALID_PRO_KEYS: set[str] = {
 }
 
 FREE_MONTHLY_LIMIT = 1
-PRO_PRICE_LABEL = "$49/mo"
+PRO_PRICE_LABEL = "$49.99"
 STRIPE_UPGRADE_URL = "https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00"
 
 
 def issue_pro_api_key(label: str = "pro") -> str:
     """Mint an HMAC-SHA256 signed ClauseGuard Pro API key and register it in the allowlist."""
+    secret = _get_pro_key_secret()
+    if secret is None:
+        raise RuntimeError("CLAUSEGUARD_PRO_SECRET must be set in production to issue Pro API keys.")
     nonce = secrets.token_hex(8)
-    mac = hmac.new(_PRO_KEY_SECRET, f"cg_pro:{label}:{nonce}".encode("ascii"), hashlib.sha256).hexdigest()[:16]
+    mac = hmac.new(secret, f"cg_pro:{label}:{nonce}".encode("ascii"), hashlib.sha256).hexdigest()[:16]
     key = f"cg_pro_{label}_{nonce}_{mac}"
     _VALID_PRO_KEYS.add(key)
     return key
@@ -87,11 +101,14 @@ def issue_pro_api_key(label: str = "pro") -> str:
 
 def _verify_signed_pro_key(key: str) -> bool:
     """Verify whether a cg_pro_<label>_<nonce>_<mac> key carries a valid HMAC-SHA256 signature."""
+    secret = _get_pro_key_secret()
+    if secret is None:
+        return False
     parts = key.split("_")
     if len(parts) != 5 or parts[0] != "cg" or parts[1] != "pro":
         return False
     _, _, label, nonce, provided_mac = parts
-    expected_mac = hmac.new(_PRO_KEY_SECRET, f"cg_pro:{label}:{nonce}".encode("ascii"), hashlib.sha256).hexdigest()[:16]
+    expected_mac = hmac.new(secret, f"cg_pro:{label}:{nonce}".encode("ascii"), hashlib.sha256).hexdigest()[:16]
     return hmac.compare_digest(provided_mac, expected_mac)
 
 
@@ -162,7 +179,7 @@ def exchange_code_for_token(
 ) -> dict[str, Any]:
     """Verify S256 PKCE code_verifier against stored code_challenge and issue Bearer token."""
     grant = _AUTH_CODES.pop(code, None)
-    if grant is None:
+    if grant is None or (time.time() - grant.created_at) > _AUTH_CODE_TTL_SECONDS:
         raise ValueError("Invalid or expired authorization_code.")
     if grant.client_id != client_id.strip() or grant.redirect_uri != redirect_uri.strip():
         raise ValueError("client_id or redirect_uri mismatch for authorization_code.")
@@ -174,15 +191,18 @@ def exchange_code_for_token(
         raise ValueError("PKCE S256 verification failed: code_verifier does not match code_challenge.")
 
     access_token = f"cg_oauth_{secrets.token_urlsafe(28)}"
+    expires_at = time.time() + _ACCESS_TOKEN_TTL_SECONDS
     token_record = {
         "access_token": access_token,
         "token_type": "Bearer",
-        "expires_in": 3600,
+        "expires_in": _ACCESS_TOKEN_TTL_SECONDS,
+        "expires_at": expires_at,
         "scope": grant.scope,
         "client_id": grant.client_id,
+        "tier": "free",
     }
     _bounded_set(_ACCESS_TOKENS, access_token, token_record)
-    return dict(token_record)
+    return {k: v for k, v in token_record.items() if k != "expires_at"}
 
 
 def compute_s256_challenge(code_verifier: str) -> str:
@@ -192,15 +212,21 @@ def compute_s256_challenge(code_verifier: str) -> str:
 
 
 def is_pro_credential(api_key: str | None, bearer_token: str | None) -> bool:
-    """Check whether the caller provided a verified Pro tier API key or OAuth token (rejects forged prefixes)."""
+    """Check whether the caller provided a verified Pro tier API key or entitled OAuth token."""
     is_prod = _is_prod_runtime()
+    now = time.time()
     for candidate in (api_key, bearer_token):
         if not candidate:
             continue
         cleaned = candidate.replace("Bearer ", "").strip()
+        tok = _ACCESS_TOKENS.get(cleaned)
+        if tok is not None:
+            if tok.get("expires_at", 0) <= now:
+                _ACCESS_TOKENS.pop(cleaned, None)
+            elif tok.get("tier") == "pro":
+                return True
         if (
-            cleaned in _ACCESS_TOKENS
-            or cleaned in _VALID_PRO_KEYS
+            cleaned in _VALID_PRO_KEYS
             or _verify_signed_pro_key(cleaned)
             or (not is_prod and cleaned in _TEST_FIXTURE_PRO_KEYS)
         ):
@@ -214,7 +240,7 @@ def check_and_consume_quota(
     bearer_token: str | None = None,
     consume: bool = True,
 ) -> QuotaStatus:
-    """Evaluate Free tier (1 contract/mo) vs Pro tier ($49/mo unlimited) quota."""
+    """Evaluate Free tier (1 contract/mo) vs Pro tier ($49.99 unlimited) quota."""
     safe_client = (client_id or "anonymous").strip()[:80]
     if is_pro_credential(api_key, bearer_token):
         used = _FREE_USAGE_COUNTS.get(safe_client, 0)

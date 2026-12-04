@@ -8,6 +8,26 @@ let CURRENT_AUDIT = null;
 let CLAUSE_DECISIONS = {};
 let ACTIVE_FILTER = 'all';
 
+function dom(tag, props, ...children) {
+  const node = document.createElement(tag);
+  if (props) {
+    Object.entries(props).forEach(([k, v]) => {
+      if (v === undefined || v === null) return;
+      if (k === 'className') node.className = v;
+      else if (k === 'value') node.value = v;
+      else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (k.toLowerCase().startsWith('on')) return;
+      else if (k.toLowerCase() === 'href' && !/^(https?:|\\/|#)/i.test(String(v))) return;
+      else node.setAttribute(k, String(v));
+    });
+  }
+  children.flat().forEach(ch => {
+    if (ch === undefined || ch === null || ch === false) return;
+    node.appendChild(typeof ch === 'string' || typeof ch === 'number' ? document.createTextNode(String(ch)) : ch);
+  });
+  return node;
+}
+
 function setTimeGreeting() {
   const hr = new Date().getHours();
   const period = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening');
@@ -34,12 +54,19 @@ async function initStudio() {
 function renderQuestionnaireCards(items) {
   const box = document.getElementById('questFriendlyList');
   if (!box) return;
-  box.innerHTML = items.map((it, i) => `
-    <div style="display:flex;gap:0.65rem;align-items:center;padding:0.55rem 0.75rem;background:#ffffff;border-radius:12px;margin-bottom:0.45rem;">
-      <span style="font-size:0.84rem;font-weight:600;color:var(--accent);min-width:64px;">${it.id}</span>
-      <input value="${it.question.replace(/"/g, '&quot;')}" onchange="updateQuestItem(${i}, this.value)" style="background:transparent;padding:0.25rem;font-size:0.92rem;width:100%;" />
-    </div>
-  `).join('');
+  const rows = items.map((it, i) => dom('div', {
+    style: 'display:flex;gap:0.65rem;align-items:center;padding:0.55rem 0.75rem;background:#ffffff;border-radius:12px;margin-bottom:0.45rem;'
+  },
+    dom('span', { style: 'font-size:0.84rem;font-weight:600;color:var(--accent);min-width:64px;' }, it.id),
+    dom('input', {
+      type: 'text',
+      value: it.question,
+      'aria-label': `Security question ${it.id}`,
+      style: 'background:transparent;padding:0.25rem;font-size:0.92rem;width:100%;',
+      onChange: (e) => updateQuestItem(i, e.target.value)
+    })
+  ));
+  box.replaceChildren(...rows);
 }
 
 function updateQuestItem(idx, newVal) {
@@ -227,14 +254,25 @@ async function runAuditTool() {
   statusEl.textContent = '';
 
   if (!resp.ok) {
-    document.getElementById('visualOutput').innerHTML = `
-      <div class="redline-card" style="background:var(--pill-negative-bg);">
-        <div class="redline-header"><span style="color:var(--pill-negative-ink);font-weight:600;">Complimentary Review Limit Reached</span></div>
-        <p style="font-size:0.95rem;color:var(--text);margin-bottom:0.75rem;">${data.error}</p>
-        <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">
-          <a href="https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;padding:0.55rem 1.05rem;border-radius:10px;background:var(--accent);color:#ffffff;font-weight:600;text-decoration:none;font-size:0.9rem;">Upgrade to Professional Plan ($49.99 via Stripe) →</a>
-        </div>
-      </div>`;
+    const out = document.getElementById('visualOutput');
+    const isQuota = resp.status === 402 || data.code === 'FREE_QUOTA_EXCEEDED';
+    out.replaceChildren(
+      dom('div', { className: 'redline-card', style: 'background:var(--pill-negative-bg);' },
+        dom('div', { className: 'redline-header' },
+          dom('span', { style: 'color:var(--pill-negative-ink);font-weight:600;' },
+            isQuota ? 'Complimentary Review Limit Reached' : 'Unable to Review Agreement')
+        ),
+        dom('p', { style: 'font-size:0.95rem;color:var(--text);margin-bottom:0.75rem;' }, data.error || 'Please check your agreement text and try again.'),
+        isQuota ? dom('div', { style: 'display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;' },
+          dom('a', {
+            href: 'https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00',
+            target: '_blank',
+            rel: 'noopener',
+            style: 'display:inline-flex;align-items:center;padding:0.55rem 1.05rem;border-radius:10px;background:var(--accent);color:#ffffff;font-weight:600;text-decoration:none;font-size:0.9rem;'
+          }, 'Upgrade to Professional Plan ($49.99 via Stripe) →')
+        ) : null
+      )
+    );
     return;
   }
 
@@ -276,7 +314,7 @@ function setClauseDecision(clauseId, mode) {
   CLAUSE_DECISIONS[clauseId].mode = mode;
   if (mode === 'standard' && finding) CLAUSE_DECISIONS[clauseId].customText = finding.proposed_redline;
   if (mode === 'compromise' && finding) CLAUSE_DECISIONS[clauseId].customText = finding.compromise_redline || finding.proposed_redline;
-  renderAuditWorkspace();
+  renderAuditWorkspace(null, mode === 'custom' ? `custom_ta_${clauseId}` : `dec_${clauseId}_${mode}`);
 }
 
 function updateCustomClauseText(clauseId, val) {
@@ -288,7 +326,7 @@ function updateCustomClauseText(clauseId, val) {
 function setFilter(filterVal) {
   ACTIVE_FILTER = filterVal;
   NEXT_RISK_CURSOR = 0;
-  renderAuditWorkspace();
+  renderAuditWorkspace(null, `filter_${filterVal}`);
 }
 
 function getMarketNormLabel(f) {
@@ -364,7 +402,7 @@ async function downloadCustomizedDocx() {
   }
 }
 
-function renderAuditWorkspace() {
+function renderAuditWorkspace(_quota, restoreFocusKey) {
   const res = CURRENT_AUDIT;
   if (!res) return;
 
@@ -384,9 +422,9 @@ function renderAuditWorkspace() {
   const postRedlineScore = res.findings.length === 0 ? res.risk_score : Math.min(100, Math.max(8, remainingRiskPoints));
 
   document.getElementById('kpiInitialVal').textContent = `${res.risk_score}/100`;
-  document.getElementById('kpiInitialCap').textContent = `${res.risk_level} initial variance —Initial Draft Score`;
+  document.getElementById('kpiInitialCap').textContent = `${res.risk_level} initial variance: Initial Draft Score`;
   document.getElementById('kpiPostVal').textContent = `${postRedlineScore}/100`;
-  document.getElementById('kpiPostCap').textContent = `${activeAcceptedCount} of ${res.findings.length} revisions applied —After Your Redlines`;
+  document.getElementById('kpiPostCap').textContent = `${activeAcceptedCount} of ${res.findings.length} revisions applied: After Your Redlines`;
   document.getElementById('kpiStandardVal').textContent = res.playbook_label;
   document.getElementById('kpiStandardCap').textContent = res.contract_name;
 
@@ -404,7 +442,7 @@ function renderAuditWorkspace() {
     return true;
   });
 
-  const findingsHtml = filteredFindings.map(f => {
+  const findingCards = filteredFindings.map(f => {
     const dec = CLAUSE_DECISIONS[f.clause_id] || { mode: 'standard', customText: f.proposed_redline };
     const activeReplacement = dec.mode === 'compromise'
       ? (f.compromise_redline || f.proposed_redline)
@@ -413,130 +451,127 @@ function renderAuditWorkspace() {
     const sevLabel = f.severity === 'CRITICAL' ? 'Critical Playbook Variance'
       : (f.severity === 'HIGH' ? 'High Priority Revision' : 'Commercial Negotiation Point');
 
-    return `
-      <div class="redline-card" data-risky="1" id="clauseCard_${f.clause_id}" style="opacity:${dec.mode === 'dismissed' ? '0.65' : '1'};">
-        <div class="redline-header">
-          <div>
-            <div style="font-size:1.05rem;font-weight:600;color:var(--text);">${f.clause_id}: ${f.title}</div>
-            <div style="font-size:0.84rem;color:var(--muted);">${f.playbook_reference}</div>
-          </div>
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
-            <span class="market-norm-pill">${getMarketNormLabel(f)}</span>
-            <span class="sev-pill sev-${f.severity}">${sevLabel}</span>
-          </div>
-        </div>
+    const revisionBody = dec.mode === 'dismissed'
+      ? [dom('div', { style: 'padding:0.65rem 0.85rem;background:var(--surface);border-radius:8px;font-size:0.9rem;color:var(--muted);' },
+          'You chose to keep the original clause as written. This clause will not be redlined in your Word export.')]
+      : [
+          dom('div', { className: 'diff-label', style: 'color:var(--positive);' },
+            dec.mode === 'compromise' ? 'Middle-Ground Compromise Wording (Inserted in Word Track Changes)' : 'Suggested Balanced Revision (Inserted in Word Track Changes)'),
+          dec.mode === 'custom'
+            ? dom('textarea', {
+                value: dec.customText,
+                'aria-label': `Custom replacement wording for ${f.clause_id}: ${f.title}`,
+                'data-focus-key': `custom_ta_${f.clause_id}`,
+                style: 'min-height:92px;margin:0.35rem 0;background:#f4fbf6;',
+                onInput: (e) => updateCustomClauseText(f.clause_id, e.target.value)
+              })
+            : dom('ins', { className: 'w-ins' }, activeReplacement)
+        ];
 
-        <p style="font-size:0.95rem;color:var(--text);margin-bottom:0.65rem;max-width:65ch;">
-          <strong>In Plain English:</strong> ${f.plain_english_summary || f.rationale}
-        </p>
+    return dom('div', {
+      className: 'redline-card',
+      'data-risky': '1',
+      id: `clauseCard_${f.clause_id}`,
+      style: `opacity:${dec.mode === 'dismissed' ? '0.65' : '1'};`
+    },
+      dom('div', { className: 'redline-header' },
+        dom('div', null,
+          dom('div', { style: 'font-size:1.05rem;font-weight:600;color:var(--text);' }, `${f.clause_id}: ${f.title}`),
+          dom('div', { style: 'font-size:0.84rem;color:var(--muted);' }, f.playbook_reference)
+        ),
+        dom('div', { style: 'display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;' },
+          dom('span', { className: 'market-norm-pill' }, getMarketNormLabel(f)),
+          dom('span', { className: `sev-pill sev-${f.severity}` }, sevLabel)
+        )
+      ),
+      dom('p', { style: 'font-size:0.95rem;color:var(--text);margin-bottom:0.65rem;max-width:65ch;' },
+        dom('strong', null, 'In Plain English: '), f.plain_english_summary || f.rationale
+      ),
+      dom('div', { className: 'diff-label' }, 'Current Wording in Agreement (Marked as Strikethrough in Word)'),
+      dom('del', { className: 'w-del' }, f.original_excerpt),
+      ...revisionBody,
+      dom('div', { className: 'rationale' }, dom('strong', null, 'Why this matters: '), f.rationale),
+      dom('div', { className: 'decision-bar' },
+        dom('button', { type: 'button', 'aria-pressed': String(dec.mode === 'standard'), 'data-focus-key': `dec_${f.clause_id}_standard`, className: `chip-btn ${dec.mode === 'standard' ? 'active-chip' : ''}`, onClick: () => setClauseDecision(f.clause_id, 'standard') }, 'Accept Balanced Revision'),
+        dom('button', { type: 'button', 'aria-pressed': String(dec.mode === 'compromise'), 'data-focus-key': `dec_${f.clause_id}_compromise`, className: `chip-btn ${dec.mode === 'compromise' ? 'active-chip' : ''}`, onClick: () => setClauseDecision(f.clause_id, 'compromise') }, 'Use Middle-Ground Compromise'),
+        dom('button', { type: 'button', 'aria-pressed': String(dec.mode === 'custom'), 'data-focus-key': `dec_${f.clause_id}_custom`, className: `chip-btn ${dec.mode === 'custom' ? 'active-chip' : ''}`, onClick: () => setClauseDecision(f.clause_id, 'custom') }, 'Edit Wording Myself'),
+        dom('button', { type: 'button', 'aria-pressed': String(dec.mode === 'dismissed'), 'data-focus-key': `dec_${f.clause_id}_dismissed`, className: `chip-btn ${dec.mode === 'dismissed' ? 'active-chip' : ''}`, onClick: () => setClauseDecision(f.clause_id, 'dismissed') }, 'Keep Original Clause'),
+        dom('button', { type: 'button', className: 'chip-btn', style: 'border:1px solid var(--control);', onClick: () => copySingleClause(f.clause_id) }, 'Copy Replacement Clause')
+      )
+    );
+  });
 
-        <div class="diff-label">Current Wording in Agreement (Marked as Strikethrough in Word)</div>
-        <del class="w-del">${f.original_excerpt}</del>
-
-        ${dec.mode === 'dismissed' ? `
-          <div style="padding:0.65rem 0.85rem;background:var(--surface);border-radius:8px;font-size:0.9rem;color:var(--muted);">
-            You chose to keep the original clause as written. This clause will not be redlined in your Word export.
-          </div>
-        ` : `
-          <div class="diff-label" style="color:var(--positive);">
-            ${dec.mode === 'compromise' ? 'Middle-Ground Compromise Wording (Inserted in Word Track Changes)' : 'Suggested Balanced Revision (Inserted in Word Track Changes)'}
-          </div>
-          ${dec.mode === 'custom' ? `
-            <textarea onchange="updateCustomClauseText('${f.clause_id}', this.value)" style="min-height:92px;margin:0.35rem 0;background:#f4fbf6;">${dec.customText}</textarea>
-          ` : `
-            <ins class="w-ins">${activeReplacement}</ins>
-          `}
-        `}
-
-        <div class="rationale">
-          <strong>Why this matters:</strong> ${f.rationale}
-        </div>
-
-        <div class="decision-bar">
-          <button class="chip-btn ${dec.mode === 'standard' ? 'active-chip' : ''}" onclick="setClauseDecision('${f.clause_id}', 'standard')">
-            Accept Balanced Revision
-          </button>
-          <button class="chip-btn ${dec.mode === 'compromise' ? 'active-chip' : ''}" onclick="setClauseDecision('${f.clause_id}', 'compromise')">
-            Use Middle-Ground Compromise
-          </button>
-          <button class="chip-btn ${dec.mode === 'custom' ? 'active-chip' : ''}" onclick="setClauseDecision('${f.clause_id}', 'custom')">
-            Edit Wording Myself
-          </button>
-          <button class="chip-btn ${dec.mode === 'dismissed' ? 'active-chip' : ''}" onclick="setClauseDecision('${f.clause_id}', 'dismissed')">
-            Keep Original Clause
-          </button>
-          <button class="chip-btn" style="border:1px solid var(--control);" onclick="copySingleClause('${f.clause_id}')">
-            Copy Replacement Clause
-          </button>
-        </div>
-      </div>`;
-  }).join('');
-
-  const missingHtml = (res.missing_clauses && res.missing_clauses.length > 0) ? `
-    <div style="margin-top:1.25rem;padding:1.15rem 1.25rem;background:var(--pill-warning-bg);border-radius:16px;">
-      <div style="font-weight:600;font-size:1rem;color:var(--pill-warning-ink);margin-bottom:0.35rem;">
-        What Is Missing From This Agreement (${res.missing_clauses.length} Omitted Standard Protection${res.missing_clauses.length > 1 ? 's' : ''})
-      </div>
-      <p style="font-size:0.9rem;color:var(--text);margin-bottom:0.75rem;max-width:65ch;">
-        Most checklists only check what is written on the page. We also checked for standard commercial clauses that were omitted:
-      </p>
-      ${res.missing_clauses.map(m => `
-        <div style="background:#ffffff;border-radius:16px;padding:0.9rem;margin-bottom:0.55rem;">
-          <div style="display:flex;justify-content:space-between;font-weight:600;font-size:0.94rem;">
-            <span>Missing: ${m.clause_name}</span>
-            <span style="font-size:0.82rem;color:var(--pill-warning-ink);">${m.importance}</span>
-          </div>
-          <p style="font-size:0.88rem;color:var(--muted);margin:0.25rem 0 0.45rem;max-width:65ch;">${m.why_it_matters}</p>
-          <div style="font-size:0.88rem;background:var(--surface);padding:0.6rem 0.75rem;border-radius:8px;color:var(--text);">
-            <strong>Suggested Addition:</strong> ${m.suggested_language}
-          </div>
-        </div>
-      `).join('')}
-    </div>
-  ` : '';
+  const missingSection = (res.missing_clauses && res.missing_clauses.length > 0)
+    ? dom('div', { style: 'margin-top:1.25rem;padding:1.15rem 1.25rem;background:var(--pill-warning-bg);border-radius:16px;' },
+        dom('div', { style: 'font-weight:600;font-size:1rem;color:var(--pill-warning-ink);margin-bottom:0.35rem;' },
+          `What Is Missing From This Agreement (${res.missing_clauses.length} Omitted Standard Protection${res.missing_clauses.length > 1 ? 's' : ''})`),
+        dom('p', { style: 'font-size:0.9rem;color:var(--text);margin-bottom:0.75rem;max-width:65ch;' },
+          'Most checklists only check what is written on the page. We also checked for standard commercial clauses that were omitted:'),
+        ...res.missing_clauses.map(m =>
+          dom('div', { style: 'background:#ffffff;border-radius:16px;padding:0.9rem;margin-bottom:0.55rem;' },
+            dom('div', { style: 'display:flex;justify-content:space-between;font-weight:600;font-size:0.94rem;' },
+              dom('span', null, `Missing: ${m.clause_name}`),
+              dom('span', { style: 'font-size:0.82rem;color:var(--pill-warning-ink);' }, m.importance)
+            ),
+            dom('p', { style: 'font-size:0.88rem;color:var(--muted);margin:0.25rem 0 0.45rem;max-width:65ch;' }, m.why_it_matters),
+            dom('div', { style: 'font-size:0.88rem;background:var(--surface);padding:0.6rem 0.75rem;border-radius:8px;color:var(--text);' },
+              dom('strong', null, 'Suggested Addition: '), m.suggested_language
+            )
+          )
+        )
+      )
+    : null;
 
   const bottomLineSummary = res.findings.length === 0
-    ? 'Playbook Summary: 0 variances flagged — this draft aligns with your selected commercial checklist.'
-    : `Playbook Summary: ${highPriorityCount} high-impact clause${highPriorityCount === 1 ? '' : 's'} (${res.findings.length} total) flagged for review with your legal counsel — reducing variance score from ${res.risk_score}/100 to ${postRedlineScore}/100.`;
+    ? 'Playbook Summary: 0 variances flagged. This draft aligns with your selected commercial checklist.'
+    : `Playbook Summary: ${highPriorityCount} high-impact clause${highPriorityCount === 1 ? '' : 's'} (${res.findings.length} total) flagged for review with your legal counsel, reducing variance score from ${res.risk_score}/100 to ${postRedlineScore}/100.`;
 
-  document.getElementById('visualOutput').innerHTML = `
-    <div class="greeting-callout" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.85rem;">
-      <div style="max-width:64ch;">
-        <div style="font-size:1rem;font-weight:600;color:var(--text);margin-bottom:0.2rem;">${bottomLineSummary}</div>
-        <div style="font-size:0.88rem;color:var(--muted);">${res.sign_off_recommendation} — ${res.executive_summary}</div>
-      </div>
-      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button type="button" onclick="acceptAllSafeFixes()" class="success-btn">✓ Accept All Safe Fixes (${res.findings.length})</button>
-        <button type="button" onclick="jumpToNextRisk()" class="secondary">Jump to Next Variance ↓</button>
-      </div>
-    </div>
+  const emailTextarea = dom('textarea', {
+    id: 'counterpartyEmailBox',
+    'aria-label': 'Ready-to-send counterparty email note',
+    style: 'min-height:135px;background:var(--surface);font-family:var(--font);font-size:0.9rem;',
+    value: res.counterparty_email_draft || ''
+  });
 
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin:0.85rem 0;">
-      <div style="font-size:0.94rem;color:var(--text);">
-        <strong>Filter &amp; Step Through Clauses:</strong> Click any pill to filter or jump straight to the next item.
-      </div>
-      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-        <button class="chip-btn ${ACTIVE_FILTER === 'all' ? 'active-chip' : ''}" onclick="setFilter('all')">All Clauses (${res.findings.length})</button>
-        <button class="chip-btn ${ACTIVE_FILTER === 'critical' ? 'active-chip' : ''}" onclick="setFilter('critical')">High-Impact Only (${highPriorityCount})</button>
-        <button class="chip-btn ${ACTIVE_FILTER === 'accepted' ? 'active-chip' : ''}" onclick="setFilter('accepted')">Accepted (${activeAcceptedCount})</button>
-        <button class="chip-btn" style="background:#e8f3f1;color:var(--accent);font-weight:600;" onclick="jumpToNextRisk()">Jump to Next Variance ↓</button>
-      </div>
-    </div>
-
-    ${findingsHtml || '<p style="color:var(--positive);padding:1rem;">No clauses matched this filter.</p>'}
-    ${missingHtml}
-
-    <div style="margin-top:1.25rem;padding:1.15rem 1.25rem;background:#ffffff;border-radius:16px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;flex-wrap:wrap;gap:0.5rem;">
-        <div>
-          <strong style="font-size:0.98rem;">Ready-to-Send Email Note for the Other Side</strong>
-          <p style="font-size:0.86rem;color:var(--muted);">Paste this polite, collaborative note into your email when sending back the redlined Word document.</p>
-        </div>
-        <button class="secondary" id="copyEmailBtn" onclick="copyCounterpartyEmail()">Copy Polite Email to Counterparty</button>
-      </div>
-      <textarea id="counterpartyEmailBox" style="min-height:135px;background:var(--surface);font-family:var(--font);font-size:0.9rem;">${res.counterparty_email_draft || ''}</textarea>
-    </div>
-  `;
+  const visualOut = document.getElementById('visualOutput');
+  visualOut.replaceChildren(
+    dom('div', { className: 'greeting-callout', style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.85rem;' },
+      dom('div', { style: 'max-width:64ch;' },
+        dom('div', { style: 'font-size:1rem;font-weight:600;color:var(--text);margin-bottom:0.2rem;' }, bottomLineSummary),
+        dom('div', { style: 'font-size:0.88rem;color:var(--muted);' }, `${res.sign_off_recommendation}: ${res.executive_summary}`)
+      ),
+      dom('div', { style: 'display:flex;gap:0.5rem;flex-wrap:wrap;' },
+        dom('button', { type: 'button', className: 'success-btn', onClick: acceptAllSafeFixes }, `✓ Accept All Safe Fixes (${res.findings.length})`),
+        dom('button', { type: 'button', className: 'secondary', onClick: jumpToNextRisk }, 'Jump to Next Variance ↓')
+      )
+    ),
+    dom('div', { style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin:0.85rem 0;' },
+      dom('div', { style: 'font-size:0.94rem;color:var(--text);' },
+        dom('strong', null, 'Filter & Step Through Clauses: '), 'Click any pill to filter or jump straight to the next item.'
+      ),
+      dom('div', { style: 'display:flex;gap:0.4rem;flex-wrap:wrap;' },
+        dom('button', { type: 'button', 'aria-pressed': String(ACTIVE_FILTER === 'all'), 'data-focus-key': 'filter_all', className: `chip-btn ${ACTIVE_FILTER === 'all' ? 'active-chip' : ''}`, onClick: () => setFilter('all') }, `All Clauses (${res.findings.length})`),
+        dom('button', { type: 'button', 'aria-pressed': String(ACTIVE_FILTER === 'critical'), 'data-focus-key': 'filter_critical', className: `chip-btn ${ACTIVE_FILTER === 'critical' ? 'active-chip' : ''}`, onClick: () => setFilter('critical') }, `High-Impact Only (${highPriorityCount})`),
+        dom('button', { type: 'button', 'aria-pressed': String(ACTIVE_FILTER === 'accepted'), 'data-focus-key': 'filter_accepted', className: `chip-btn ${ACTIVE_FILTER === 'accepted' ? 'active-chip' : ''}`, onClick: () => setFilter('accepted') }, `Accepted (${activeAcceptedCount})`)
+      )
+    ),
+    ...(findingCards.length ? findingCards : [dom('p', { style: 'color:var(--positive);padding:1rem;' }, 'No clauses matched this filter.')]),
+    ...(missingSection ? [missingSection] : []),
+    dom('div', { style: 'margin-top:1.25rem;padding:1.15rem 1.25rem;background:#ffffff;border-radius:16px;' },
+      dom('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;flex-wrap:wrap;gap:0.5rem;' },
+        dom('div', null,
+          dom('strong', { style: 'font-size:0.98rem;' }, 'Ready-to-Send Email Note for the Other Side'),
+          dom('p', { style: 'font-size:0.86rem;color:var(--muted);' }, 'Paste this polite, collaborative note into your email when sending back the redlined Word document.')
+        ),
+        dom('button', { type: 'button', className: 'secondary', id: 'copyEmailBtn', onClick: copyCounterpartyEmail }, 'Copy Polite Email to Counterparty')
+      ),
+      emailTextarea
+    )
+  );
+  if (restoreFocusKey) {
+    const focusTarget = visualOut.querySelector(`[data-focus-key="${restoreFocusKey}"]`);
+    if (focusTarget) focusTarget.focus();
+  }
 }
 
 async function runQuestionnaireTool() {
@@ -561,21 +596,37 @@ async function runQuestionnaireTool() {
   const rpcData = await resp.json();
   const mcpBox = document.getElementById('mcpJsonBox');
   if (mcpBox) mcpBox.textContent = JSON.stringify(rpcData, null, 2);
-  const res = rpcData.result.structuredContent;
-  document.getElementById('visualOutput').innerHTML = `
-    <div class="greeting-callout">
-      <strong>Security Questionnaire Ready:</strong> We drafted ${res.auto_completed_count} of ${res.total_items} responses for <strong>${res.company_name}</strong> (${(res.average_confidence * 100).toFixed(0)}% average confidence).
-    </div>
-    ${res.answers.map(a => `
-      <div class="redline-card">
-        <div class="redline-header">
-          <span style="font-weight:600;">${a.id} — ${a.domain}</span>
-          <span class="sev-pill sev-LOW">${(a.confidence * 100).toFixed(0)}% Match Confidence</span>
-        </div>
-        <p style="font-size:0.92rem;color:var(--muted);margin-bottom:0.4rem;max-width:65ch;"><strong>Customer Question:</strong> ${a.question}</p>
-        <ins class="w-ins">${a.answer}</ins>
-        <div class="rationale">Supporting Documentation: <strong>${a.evidence_refs.join(', ')}</strong></div>
-      </div>`).join('')}`;
+  const res = rpcData && rpcData.result ? rpcData.result.structuredContent : null;
+  if (!resp.ok || rpcData.error || !res) {
+    document.getElementById('visualOutput').replaceChildren(
+      dom('div', { className: 'redline-card', style: 'background:var(--pill-negative-bg);' },
+        dom('strong', { style: 'color:var(--pill-negative-ink);' }, 'Request could not be completed'),
+        dom('p', { style: 'margin-top:0.35rem;font-size:0.92rem;' }, (rpcData && rpcData.error && rpcData.error.message) || 'Please check your inputs and try again.')
+      )
+    );
+    return;
+  }
+  document.getElementById('visualOutput').replaceChildren(
+    dom('div', { className: 'greeting-callout' },
+      dom('strong', null, 'Security Questionnaire Ready: '),
+      `We drafted ${res.auto_completed_count} of ${res.total_items} responses for `,
+      dom('strong', null, res.company_name),
+      ` (${(res.average_confidence * 100).toFixed(0)}% average confidence).`
+    ),
+    ...res.answers.map(a =>
+      dom('div', { className: 'redline-card' },
+        dom('div', { className: 'redline-header' },
+          dom('span', { style: 'font-weight:600;' }, `${a.id}: ${a.domain}`),
+          dom('span', { className: 'sev-pill sev-LOW' }, `${(a.confidence * 100).toFixed(0)}% Match Confidence`)
+        ),
+        dom('p', { style: 'font-size:0.92rem;color:var(--muted);margin-bottom:0.4rem;max-width:65ch;' },
+          dom('strong', null, 'Customer Question: '), a.question
+        ),
+        dom('ins', { className: 'w-ins' }, a.answer),
+        dom('div', { className: 'rationale' }, 'Supporting Documentation: ', dom('strong', null, a.evidence_refs.join(', ')))
+      )
+    )
+  );
 }
 
 async function runCompareTool() {
@@ -593,24 +644,38 @@ async function runCompareTool() {
   const rpcData = await resp.json();
   const mcpBox = document.getElementById('mcpJsonBox');
   if (mcpBox) mcpBox.textContent = JSON.stringify(rpcData, null, 2);
-  const res = rpcData.result.structuredContent;
-  document.getElementById('visualOutput').innerHTML = `
-    <div class="greeting-callout">
-      <strong>Draft Comparison Complete:</strong> We spotted <strong>${res.material_risk_shifts} significant commercial shift(s)</strong> between your initial draft and the returned markup.
-      <div style="font-size:0.9rem;color:var(--muted);margin-top:0.2rem;max-width:65ch;">${res.summary}</div>
-    </div>
-    ${res.diffs.map(d => `
-      <div class="redline-card">
-        <div class="redline-header">
-          <span style="font-weight:600;">Section #${d.clause_index} — ${d.plain_title || d.risk_shift_type}</span>
-          <span class="sev-pill sev-${d.severity}">${d.severity === 'CRITICAL' || d.severity === 'HIGH' ? 'Major Commercial Shift' : d.change_type}</span>
-        </div>
-        <div class="diff-label">Your Initial Draft</div>
-        <del class="w-del">${d.version_a_clause}</del>
-        <div class="diff-label" style="color:var(--negative);">Counterparty's Returned Markup</div>
-        <ins class="w-ins" style="border-left-color:var(--negative);background:var(--pill-negative-bg);color:var(--pill-negative-ink);">${d.version_b_clause}</ins>
-        <div class="rationale"><strong>Commercial Impact:</strong> ${d.legal_impact}</div>
-      </div>`).join('')}`;
+  const res = rpcData && rpcData.result ? rpcData.result.structuredContent : null;
+  if (!resp.ok || rpcData.error || !res) {
+    document.getElementById('visualOutput').replaceChildren(
+      dom('div', { className: 'redline-card', style: 'background:var(--pill-negative-bg);' },
+        dom('strong', { style: 'color:var(--pill-negative-ink);' }, 'Request could not be completed'),
+        dom('p', { style: 'margin-top:0.35rem;font-size:0.92rem;' }, (rpcData && rpcData.error && rpcData.error.message) || 'Please check your draft inputs and try again.')
+      )
+    );
+    return;
+  }
+  document.getElementById('visualOutput').replaceChildren(
+    dom('div', { className: 'greeting-callout' },
+      dom('strong', null, 'Draft Comparison Complete: '),
+      'We spotted ',
+      dom('strong', null, `${res.material_risk_shifts} significant commercial shift(s)`),
+      ' between your initial draft and the returned markup.',
+      dom('div', { style: 'font-size:0.9rem;color:var(--muted);margin-top:0.2rem;max-width:65ch;' }, res.summary)
+    ),
+    ...res.diffs.map(d =>
+      dom('div', { className: 'redline-card' },
+        dom('div', { className: 'redline-header' },
+          dom('span', { style: 'font-weight:600;' }, `Section #${d.clause_index}: ${d.plain_title || d.risk_shift_type}`),
+          dom('span', { className: `sev-pill sev-${d.severity}` }, d.severity === 'CRITICAL' || d.severity === 'HIGH' ? 'Major Commercial Shift' : d.change_type)
+        ),
+        dom('div', { className: 'diff-label' }, 'Your Initial Draft'),
+        dom('del', { className: 'w-del' }, d.version_a_clause),
+        dom('div', { className: 'diff-label', style: 'color:var(--negative);' }, "Counterparty's Returned Markup"),
+        dom('ins', { className: 'w-ins', style: 'border-left-color:var(--negative);background:var(--pill-negative-bg);color:var(--pill-negative-ink);' }, d.version_b_clause),
+        dom('div', { className: 'rationale' }, dom('strong', null, 'Commercial Impact: '), d.legal_impact)
+      )
+    )
+  );
 }
 
 window.addEventListener('DOMContentLoaded', initStudio);

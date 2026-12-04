@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from clauseguard_mcp.oauth import PRO_PRICE_LABEL
 from clauseguard_mcp.studio_client_js import STUDIO_CLIENT_JS
 
 __all__ = [
@@ -199,5 +200,5 @@ def render_terms_html() -> str:
     <h2>2. Reviewer Sovereignty</h2>
     <p>Every suggested revision is presented as a transparent Track Change so you or your legal counsel can accept, modify, or reject each edit before sending an agreement to a counterparty.</p>
     <h2>3. Service Plans</h2>
-    <p>The Complimentary Plan includes 1 agreement review and Word Track Changes export per month. The Professional Plan ($49/month) provides unlimited agreement reviews, custom redline exports, draft comparisons, and security questionnaire automation.</p>""",
+    <p>The Complimentary Plan includes 1 agreement review and Word Track Changes export per month. The Professional Plan ({PRO_PRICE_LABEL}) provides unlimited agreement reviews, custom redline exports, draft comparisons, and security questionnaire automation.</p>""".replace("{PRO_PRICE_LABEL}", PRO_PRICE_LABEL),
     )

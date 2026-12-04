@@ -255,7 +255,7 @@ def test_free_vs_pro_tier_quota_enforcement() -> None:
         },
     )
     assert r2.status_code == 402
-    assert "$49/mo" in r2.json()["error"]
+    assert "$49.99" in r2.json()["error"]
 
     # Upgrading with Pro key -> succeeds!
     r3 = client.post(
@@ -495,5 +495,61 @@ def test_p0_forgiving_cold_call_coercion_and_downloads_link() -> None:
     )
     assert cold_diff.status_code == 200
     assert "error" not in cold_diff.json()
+
+
+def test_zero_innerhtml_and_pricing_consistency() -> None:
+    """Guard against DOM XSS (innerHTML) and $49/$49.99 pricing drift across all surfaces."""
+    import re
+    from clauseguard_mcp.oauth import PRO_PRICE_LABEL
+    from clauseguard_mcp.studio_client_js import STUDIO_CLIENT_JS
+    from clauseguard_mcp.studio_pages import render_terms_html
+    from clauseguard_mcp.studio_ui import render_studio_html
+
+    assert "innerHTML" not in STUDIO_CLIENT_JS
+    assert PRO_PRICE_LABEL == "$49.99"
+    claude_manifest = (ROOT_DIR / "claude-connector-manifest.json").read_text(encoding="utf-8")
+    for surface in (STUDIO_CLIENT_JS, render_terms_html(), render_studio_html(), claude_manifest):
+        assert "$49.99" in surface
+        assert re.search(r"\$49(?!\.99)\b", surface) is None
+
+
+def test_oauth_fail_closed_and_entitlement_isolation(monkeypatch) -> None:
+    """Verify OAuth tokens do not grant free Pro tier and prod fails closed without signing secret."""
+    import time
+    from clauseguard_mcp import oauth
+
+    # Unauthenticated OAuth token (default tier='free') must NOT grant Pro access
+    code_verifier = "test_pkce_verifier_string_1234567890"
+    challenge = oauth.compute_s256_challenge(code_verifier)
+    grant = oauth.issue_authorization_code(
+        client_id="client-a",
+        redirect_uri="https://example.com/cb",
+        code_challenge=challenge,
+        code_challenge_method="S256",
+    )
+    tok = oauth.exchange_code_for_token(
+        code=grant["code"],
+        code_verifier=code_verifier,
+        client_id="client-a",
+        redirect_uri="https://example.com/cb",
+    )
+    assert oauth.is_pro_credential(None, tok["access_token"]) is False
+
+    # Expired entitled token must be rejected and evicted
+    oauth._ACCESS_TOKENS[tok["access_token"]]["tier"] = "pro"
+    oauth._ACCESS_TOKENS[tok["access_token"]]["expires_at"] = time.time() - 5
+    assert oauth.is_pro_credential(None, tok["access_token"]) is False
+    assert tok["access_token"] not in oauth._ACCESS_TOKENS
+
+    # Production without CLAUSEGUARD_PRO_SECRET must fail closed
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT", "production")
+    monkeypatch.delenv("CLAUSEGUARD_PRO_SECRET", raising=False)
+    assert oauth._get_pro_key_secret() is None
+    assert oauth._verify_signed_pro_key("cg_pro_any_1234567890abcdef_0123456789abcdef") is False
+    import pytest
+    with pytest.raises(RuntimeError):
+        oauth.issue_pro_api_key("prod-test")
+
+
 
 
