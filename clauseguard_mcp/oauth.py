@@ -88,7 +88,7 @@ _VALID_PRO_KEYS: set[str] = {
 FREE_MONTHLY_LIMIT = 1
 FREE_MCP_SHARED_IP_MONTHLY_LIMIT = 25
 PRO_PRICE_LABEL = "$49.99"
-STRIPE_UPGRADE_URL = "https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00"
+STRIPE_UPGRADE_URL = "https://buy.stripe.com/5kQcN510r4JM4Ldg3gbbG00"
 
 
 def issue_pro_api_key(label: str = "pro", *, register_in_memory: bool = True) -> str:

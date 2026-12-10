@@ -320,7 +320,7 @@ async function runAuditTool() {
         dom('p', { style: 'font-size:0.95rem;color:var(--text);margin-bottom:0.75rem;' }, data.error || 'Please check your agreement text and try again.'),
         isQuota ? dom('div', { style: 'display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;' },
           dom('a', {
-            href: _cgStripeUrl('https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00'),
+            href: _cgStripeUrl('https://buy.stripe.com/5kQcN510r4JM4Ldg3gbbG00'),
             target: '_blank',
             rel: 'noopener',
             style: 'display:inline-flex;align-items:center;padding:0.55rem 1.05rem;border-radius:10px;background:var(--accent);color:#ffffff;font-weight:600;text-decoration:none;font-size:0.9rem;'

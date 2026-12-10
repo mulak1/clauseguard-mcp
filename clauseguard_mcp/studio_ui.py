@@ -69,7 +69,7 @@ def render_studio_html() -> str:
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms &amp; Disclaimer</a>
         <span id="planBadgeText" style="color:var(--accent);font-weight:600;">Complimentary Plan (1 Review / Month)</span>
-        <a id="headerUpgradeLink" href="https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">Upgrade ($49.99/mo) →</a>
+        <a id="headerUpgradeLink" href="https://buy.stripe.com/5kQcN510r4JM4Ldg3gbbG00" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">Upgrade ($49.99/mo) →</a>
       </div>
     </div>
   </header>
@@ -260,7 +260,7 @@ def render_studio_html() -> str:
           </div>
           <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">
             <button class="secondary" onclick="applyManualKey()">Apply Access Key</button>
-            <a id="drawerUpgradeLink" href="https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;padding:0.55rem 1rem;border-radius:10px;background:var(--accent);color:#ffffff;font-weight:600;text-decoration:none;font-size:0.88rem;">Upgrade via Stripe ($49.99) →</a>
+            <a id="drawerUpgradeLink" href="https://buy.stripe.com/5kQcN510r4JM4Ldg3gbbG00" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;padding:0.55rem 1rem;border-radius:10px;background:var(--accent);color:#ffffff;font-weight:600;text-decoration:none;font-size:0.88rem;">Upgrade via Stripe ($49.99) →</a>
           </div>
         </div>
       </details>
