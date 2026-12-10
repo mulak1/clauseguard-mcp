@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from collections import OrderedDict
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import hmac
 import os
@@ -85,6 +86,7 @@ _VALID_PRO_KEYS: set[str] = {
 }
 
 FREE_MONTHLY_LIMIT = 1
+FREE_MCP_SHARED_IP_MONTHLY_LIMIT = 25
 PRO_PRICE_LABEL = "$49.99"
 STRIPE_UPGRADE_URL = "https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00"
 
@@ -251,10 +253,11 @@ def check_and_consume_quota(
     bearer_token: str | None = None,
     consume: bool = True,
 ) -> QuotaStatus:
-    """Evaluate Free tier (1 contract/mo) vs Pro tier ($49.99 unlimited) quota."""
+    """Evaluate Free tier (UTC monthly bucketed) vs Pro tier ($49.99/mo unlimited) quota."""
     safe_client = (client_id or "anonymous").strip()[:80]
+    month_key = f"{datetime.now(timezone.utc).strftime('%Y-%m')}:{safe_client}"
     if is_pro_credential(api_key, bearer_token):
-        used = _FREE_USAGE_COUNTS.get(safe_client, 0)
+        used = _FREE_USAGE_COUNTS.get(month_key, 0)
         return QuotaStatus(
             client_id=safe_client,
             tier="pro",
@@ -264,25 +267,30 @@ def check_and_consume_quota(
             allowed=True,
         )
 
-    current_used = _FREE_USAGE_COUNTS.get(safe_client, 0)
-    if current_used >= FREE_MONTHLY_LIMIT:
+    is_shared_mcp_proxy = _is_prod_runtime() and (
+        safe_client.startswith("mcp-") or safe_client.startswith("chatgpt-")
+    )
+    limit = FREE_MCP_SHARED_IP_MONTHLY_LIMIT if is_shared_mcp_proxy else FREE_MONTHLY_LIMIT
+
+    current_used = _FREE_USAGE_COUNTS.get(month_key, 0)
+    if current_used >= limit:
         return QuotaStatus(
             client_id=safe_client,
             tier="free",
             used_this_month=current_used,
-            monthly_limit=FREE_MONTHLY_LIMIT,
+            monthly_limit=limit,
             remaining=0,
             allowed=False,
         )
 
     new_used = current_used + (1 if consume else 0)
     if consume:
-        _bounded_set(_FREE_USAGE_COUNTS, safe_client, new_used)
+        _bounded_set(_FREE_USAGE_COUNTS, month_key, new_used)
     return QuotaStatus(
         client_id=safe_client,
         tier="free",
         used_this_month=new_used,
-        monthly_limit=FREE_MONTHLY_LIMIT,
-        remaining=max(0, FREE_MONTHLY_LIMIT - new_used),
+        monthly_limit=limit,
+        remaining=max(0, limit - new_used),
         allowed=True,
     )

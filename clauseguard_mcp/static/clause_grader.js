@@ -273,7 +273,7 @@
 
     const attr = window.__CG_ATTRIBUTION;
     const effectiveSlug = attr ? attr.getEffectiveCompareSlug() : (document.body.dataset.compareSlug || 'hub');
-    const refUrl = 'https://clauseguard-mcp-production.up.railway.app/?ref=compare-' + effectiveSlug;
+    const refUrl = window.location.origin + '/?ref=compare-' + effectiveSlug;
     const playbook = pbEl.value || 'founder_friendly';
     const result = evaluateClauseText(inputEl.value, playbook);
 

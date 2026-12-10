@@ -208,12 +208,15 @@ def test_spoofed_query_param_and_mcp_tool_triggers() -> None:
     assert client.get("/?pro_activated=1&session_id=cs_fake_123456789").status_code == 200
     assert analytics.get_analytics_snapshot()["counters"]["pro_unlocks"] == 0
 
+    # MCP initialize includes top-level instructions; descriptions avoid ALL-CAPS steering
+    init_rpc = handle_mcp_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    assert "instructions" in init_rpc["result"]
+    assert "<w:del>/<w:ins>" in init_rpc["result"]["instructions"]
     by_name = {t["name"]: t for t in MCP_TOOLS_CATALOG}
-    assert "USE THIS TOOL" in by_name["audit_and_redline_contract"]["description"]
     assert "<w:del>/<w:ins>" in by_name["audit_and_redline_contract"]["description"]
-    assert "USE THIS TOOL" in by_name["autofill_security_questionnaire"]["description"]
-    assert "USE THIS TOOL" in by_name["compare_contract_versions"]["description"]
+    assert "USE THIS TOOL" not in by_name["audit_and_redline_contract"]["description"]
 
+    # MCP audit excludes redlined_docx_b64 bloat and uses unguessable /downloads/{doc_id}_{safe_fn}
     rpc = handle_mcp_jsonrpc(
         {
             "jsonrpc": "2.0",
@@ -228,6 +231,62 @@ def test_spoofed_query_param_and_mcp_tool_triggers() -> None:
         },
         client_id="mcp-10x-free-check",
     )
-    summary = rpc["result"]["content"][0]["text"]
-    assert "$49.99" in summary
-    assert "buy.stripe.com" in summary
+    structured = rpc["result"]["structuredContent"]
+    assert "redlined_docx_b64" not in structured
+    doc_id = structured["doc_id"]
+    assert f"/downloads/{doc_id}_Agreement_Track_Changes.docx" in structured["download_docx_url"]
+    assert client.get("/downloads/Agreement_Track_Changes.docx").status_code == 404
+    assert client.get(f"/downloads/{doc_id}_Agreement_Track_Changes.docx").status_code == 200
+
+
+def test_p0_non_dict_json_head_cors_sample_exemption_and_partial_refund(stripe_env: str) -> None:
+    from clauseguard_mcp.playbooks import SAMPLE_CONTRACTS
+
+    client = TestClient(create_app())
+
+    # Non-dict JSON returns 400 / JSON-RPC -32600/-32602 (never 500)
+    r_mcp_null = client.post("/mcp", content=b"null", headers={"Content-Type": "application/json"})
+    assert r_mcp_null.status_code == 200 and r_mcp_null.json()["error"]["code"] == -32600
+    r_mcp_bad_params = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": []})
+    assert r_mcp_bad_params.status_code == 200 and r_mcp_bad_params.json()["error"]["code"] == -32602
+    r_mcp_bad_ci = client.post("/mcp", json={"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": {"clientInfo": "bad"}})
+    assert r_mcp_bad_ci.status_code == 200 and "result" in r_mcp_bad_ci.json()
+    for ep in ("/api/audit", "/api/docx/custom", "/api/questionnaire", "/api/compare", "/api/chatgpt/audit", "/api/extract-docx"):
+        r_arr = client.post(ep, content=b"[]", headers={"Content-Type": "application/json"})
+        assert r_arr.status_code == 400, f"{ep} returned {r_arr.status_code}"
+
+    # CORS OPTIONS /mcp and HEAD on web/SEO routes (empty body)
+    r_opt = client.options("/mcp", headers={"Origin": "https://inspector.modelcontextprotocol.io", "Access-Control-Request-Method": "POST"})
+    assert r_opt.status_code == 200
+    assert r_opt.headers.get("access-control-allow-origin") == "*"
+    for path in ("/", "/compare", "/compare/spotdraft", "/sitemap.xml", "/robots.txt"):
+        r_head = client.head(path)
+        assert r_head.status_code == 200 and r_head.content == b"", f"HEAD {path} failed"
+
+    # Built-in sample contract does NOT burn free quota; docx_base64-only audit works without contract_text
+    first_sample = next(iter(SAMPLE_CONTRACTS.values()))
+    sample_text = first_sample["text"] if isinstance(first_sample, dict) else str(first_sample)
+    r_sample = client.post("/api/audit", json={"contract_text": sample_text}, headers={"X-Client-Id": "cg_web_sample_user"})
+    assert r_sample.status_code == 200
+    assert r_sample.json()["quota"]["used_this_month"] == 0
+    assert r_sample.json()["quota"]["remaining"] == 1
+    b64_docx = r_sample.json()["audit"]["redlined_docx_b64"]
+    r_docx_only = client.post("/api/audit", json={"docx_base64": b64_docx}, headers={"X-Client-Id": "cg_web_docx_only"})
+    assert r_docx_only.status_code == 200
+
+    # Partial refund (refunded=False) leaves session ready; dispute DOES revoke
+    from clauseguard_mcp.persistence import get_session_claim_status
+    sid = "cs_test_partial_ref_12345"
+    pi = "pi_test_partial_ref_12345"
+    paid_raw = json.dumps({"id": "evt_p_1", "type": "checkout.session.completed", "data": {"object": {"id": sid, "payment_status": "paid", "payment_intent": pi}}}).encode()
+    assert client.post("/webhooks/stripe", content=paid_raw, headers={"Stripe-Signature": _sign_stripe_payload(paid_raw, stripe_env)}).status_code == 200
+
+    part_raw = json.dumps({"id": "evt_p_2", "type": "charge.refunded", "data": {"object": {"id": "ch_p_1", "payment_intent": pi, "refunded": False}}}).encode()
+    r_part = client.post("/webhooks/stripe", content=part_raw, headers={"Stripe-Signature": _sign_stripe_payload(part_raw, stripe_env)})
+    assert r_part.status_code == 200 and r_part.json().get("ignored") == "partial_refund"
+    assert get_session_claim_status(sid) == "ready"
+
+    disp_raw = json.dumps({"id": "evt_p_3", "type": "charge.dispute.created", "data": {"object": {"id": "dp_1", "payment_intent": pi}}}).encode()
+    r_disp = client.post("/webhooks/stripe", content=disp_raw, headers={"Stripe-Signature": _sign_stripe_payload(disp_raw, stripe_env)})
+    assert r_disp.status_code == 200 and r_disp.json().get("revoked") is True
+    assert get_session_claim_status(sid) == "revoked"

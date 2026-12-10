@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Header, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import ValidationError
 import uvicorn
@@ -17,7 +18,7 @@ import uvicorn
 from clauseguard_mcp.analytics import detect_source, get_analytics_snapshot, record_event, render_analytics_html
 from clauseguard_mcp.audit_engine import audit_and_redline_contract, build_custom_redlined_docx
 from clauseguard_mcp.billing_router import billing_router
-from clauseguard_mcp.compare_catalog import sanitize_ref
+from clauseguard_mcp.compare_catalog import resolve_base_url, sanitize_ref
 from clauseguard_mcp.compare_router import compare_router
 from clauseguard_mcp.docx_engine import extract_text_from_b64_docx, get_docx_artifact, get_docx_by_filename
 from clauseguard_mcp.mcp_protocol import MCP_PROTOCOL_VERSION, MCP_TOOLS_CATALOG, handle_mcp_jsonrpc
@@ -39,16 +40,33 @@ _OPENAI_CHALLENGE_STATE: dict[str, str] = {
 }
 
 
+def _resolve_caller_cid(request: Request, prefix: str, header_fallback: str = "") -> str:
+    """Derive a trusted IP-scoped client_id in production (ignoring untrusted headers)."""
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[-1].strip()
+    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip() if os.environ.get("TRUST_CF_HEADERS") == "1" else ""
+    caller_ip = cf_ip or forwarded or (request.client.host if request.client else "anonymous")
+    if _is_prod_runtime():
+        return f"{prefix}-{caller_ip}"
+    raw_cid = (header_fallback or request.headers.get("x-client-id") or "").strip()
+    return raw_cid or f"{prefix}-{caller_ip}"
+
+
 def create_app() -> FastAPI:
     """Create and configure the ClauseGuard MCP FastAPI application."""
     app = FastAPI(
         title="ClauseGuard MCP",
-        version="1.0.3",
+        version="1.0.4",
         docs_url="/openapi-docs",
         description=(
             "Commercial Playbook Comparison, Microsoft Word (.docx) Track Changes Formatter, "
             "Draft Comparison & Security Questionnaire Desk (Informational Checklist Only — Not Legal Advice)."
         ),
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["GET", "POST", "OPTIONS", "HEAD"],
+        allow_headers=["*"],
     )
 
     _SECURITY_HEADERS = {
@@ -73,15 +91,24 @@ def create_app() -> FastAPI:
             for k, v in _SECURITY_HEADERS.items():
                 resp.headers[k] = v
             return resp
-        response: Response = await call_next(request)
+        if request.method == "HEAD":
+            request.state.is_head = True
+            request.scope["method"] = "GET"
+            response = await call_next(request)
+            if hasattr(response, "body_iterator"):
+                await response.body_iterator.aclose()
+            response = Response(status_code=response.status_code, headers=dict(response.headers))
+        else:
+            response = await call_next(request)
         for k, v in _SECURITY_HEADERS.items():
             response.headers[k] = v
         return response
 
     @app.get("/", response_class=HTMLResponse)
     def get_studio(request: Request) -> HTMLResponse:
-        ref = sanitize_ref(request.query_params.get("ref") or request.headers.get("x-clauseguard-ref"))
-        record_event(event_type="page_view", source="Web Desk", detail="/", ref=ref)
+        if not getattr(request.state, "is_head", False):
+            ref = sanitize_ref(request.query_params.get("ref") or request.headers.get("x-clauseguard-ref"))
+            record_event(event_type="page_view", source="Web Desk", detail="/", ref=ref)
         return HTMLResponse(content=render_studio_html())
 
     @app.get("/analytics", response_class=HTMLResponse)
@@ -143,7 +170,12 @@ def create_app() -> FastAPI:
         provided_secret = (request.headers.get("x-admin-secret") or bearer_secret or "").strip()
         if not expected_secret or not hmac.compare_digest(provided_secret, expected_secret):
             return JSONResponse(status_code=403, content={"error": "Forbidden: valid admin secret required"})
-        raw = await request.json()
+        try:
+            raw = await request.json()
+            if not isinstance(raw, dict):
+                return JSONResponse(status_code=400, content={"error": "Expected JSON object"})
+        except Exception:
+            return JSONResponse(status_code=400, content={"error": "Malformed JSON payload"})
         token = str(raw.get("token", "")).strip()
         _OPENAI_CHALLENGE_STATE["token"] = token
         return JSONResponse(status_code=200, content={"success": True, "token": token})
@@ -213,11 +245,11 @@ def create_app() -> FastAPI:
     def mcp_stream_info() -> dict[str, Any]:
         return {
             "name": "ClauseGuard MCP",
-            "version": "1.0.0",
+            "version": "1.0.4",
             "protocolVersion": MCP_PROTOCOL_VERSION,
             "transport": "streamable-http",
             "endpoint": "/mcp",
-            "oauth_metadata": "/.well-known/oauth-authorization-server",
+            "auth": "none",
             "tools": [t["name"] for t in MCP_TOOLS_CATALOG],
         }
 
@@ -230,10 +262,7 @@ def create_app() -> FastAPI:
                 status_code=200,
                 content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
             )
-        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[-1].strip()
-        caller_ip = request.headers.get("cf-connecting-ip") or forwarded or (request.client.host if request.client else "anonymous")
-        raw_hdr_cid = (request.headers.get("x-client-id") or "").strip()
-        caller_client_id = (f"mcp-{caller_ip}" if _is_prod_runtime() else (raw_hdr_cid or f"mcp-{caller_ip}"))
+        caller_client_id = _resolve_caller_cid(request, "mcp")
         caller_api_key = request.headers.get("x-clauseguard-key") or request.headers.get("x-api-key")
         caller_bearer = request.headers.get("authorization")
 
@@ -246,9 +275,16 @@ def create_app() -> FastAPI:
                     results.append(handle_mcp_jsonrpc(item, client_id=caller_client_id, api_key=caller_api_key, bearer_token=caller_bearer))
             return Response(status_code=202) if not results else JSONResponse(status_code=200, content=results)
 
+        if not isinstance(payload, dict):
+            return JSONResponse(
+                status_code=200,
+                content={"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}},
+            )
         method = str(payload.get("method", ""))
-        params = payload.get("params") or {}
-        client_info = params.get("clientInfo") or {}
+        raw_params = payload.get("params")
+        params = raw_params if isinstance(raw_params, dict) else {}
+        raw_ci = params.get("clientInfo")
+        client_info = raw_ci if isinstance(raw_ci, dict) else {}
         src = detect_source(request.headers.get("user-agent", ""), path="/mcp", client_name=str(client_info.get("name", "")))
         ref = sanitize_ref(request.headers.get("x-clauseguard-ref"))
         if method in ("initialize", "tools/list"):
@@ -279,6 +315,8 @@ def create_app() -> FastAPI:
     async def api_extract_docx(request: Request) -> JSONResponse:
         try:
             raw = await request.json()
+            if not isinstance(raw, dict):
+                return JSONResponse(status_code=400, content={"success": False, "error": "Expected JSON object"})
             b64 = str(raw.get("docx_base64", "")).strip()
             text = extract_text_from_b64_docx(b64)
             return JSONResponse(status_code=200, content={"success": True, "text": text})
@@ -289,10 +327,12 @@ def create_app() -> FastAPI:
     async def api_custom_docx(request: Request) -> JSONResponse:
         try:
             raw = await request.json()
+            if not isinstance(raw, dict):
+                return JSONResponse(status_code=400, content={"success": False, "error": "Expected JSON object"})
             req = CustomDocxRequest(**raw)
             out = build_custom_redlined_docx(req)
             return JSONResponse(status_code=200, content={"success": True, **out})
-        except (ValidationError, ValueError) as exc:
+        except (ValidationError, ValueError, TypeError) as exc:
             return JSONResponse(status_code=422, content={"success": False, "error": str(exc)})
 
     @app.post("/api/audit")
@@ -304,20 +344,22 @@ def create_app() -> FastAPI:
     ) -> JSONResponse:
         try:
             raw = await request.json()
+            if not isinstance(raw, dict):
+                return JSONResponse(status_code=400, content={"success": False, "error": "Expected JSON object", "code": "INVALID_JSON"})
             audit_req = AuditContractRequest(**raw)
-        except (ValidationError, ValueError) as exc:
-            return JSONResponse(
-                status_code=422,
-                content={"success": False, "error": str(exc), "code": "VALIDATION_ERROR"},
-            )
+        except (ValidationError, ValueError, TypeError) as exc:
+            return JSONResponse(status_code=422, content={"success": False, "error": str(exc), "code": "VALIDATION_ERROR"})
 
-        quota = check_and_consume_quota(
-            client_id=x_client_id,
-            api_key=x_clauseguard_key,
-            bearer_token=authorization,
-            consume=True,
+        raw_text = (audit_req.contract_text or "").strip()
+        is_sample = bool(raw_text) and any(
+            raw_text == str(v.get("text", "") if isinstance(v, dict) else v).strip()
+            for v in SAMPLE_CONTRACTS.values()
         )
-        if not quota.allowed:
+        caller_cid = _resolve_caller_cid(request, "web", header_fallback=x_client_id)
+        quota = check_and_consume_quota(
+            client_id=caller_cid, api_key=x_clauseguard_key, bearer_token=authorization, consume=not is_sample
+        )
+        if not is_sample and not quota.allowed:
             return JSONResponse(
                 status_code=402,
                 content={
@@ -335,56 +377,37 @@ def create_app() -> FastAPI:
         res = audit_and_redline_contract(audit_req)
         src = detect_source(request.headers.get("user-agent", ""), path="/api/audit")
         ref = sanitize_ref(request.headers.get("x-clauseguard-ref"))
-        record_event(
-            event_type="tool_call",
-            source=src,
-            tool_name="audit_and_redline_contract",
-            detail=audit_req.playbook,
-            ref=ref,
-        )
+        record_event(event_type="tool_call", source=src, tool_name="audit_and_redline_contract", detail=audit_req.playbook, ref=ref)
         audit_dict = res.model_dump(mode="json")
-        audit_dict["public_download_url"] = f"https://clauseguard-mcp-production.up.railway.app{res.download_url}"
-        return JSONResponse(
-            status_code=200,
-            content={
-                "success": True,
-                "quota": quota.__dict__,
-                "audit": audit_dict,
-            },
-        )
+        audit_dict["public_download_url"] = f"{resolve_base_url()}{res.download_url}"
+        return JSONResponse(status_code=200, content={"success": True, "quota": quota.__dict__, "audit": audit_dict})
 
     @app.post("/api/questionnaire")
     async def api_questionnaire(request: Request) -> JSONResponse:
         try:
             raw = await request.json()
+            if not isinstance(raw, dict):
+                return JSONResponse(status_code=400, content={"success": False, "error": "Expected JSON object"})
             q_req = QuestionnaireRequest(**raw)
             res = autofill_security_questionnaire(q_req)
             src = detect_source(request.headers.get("user-agent", ""), path="/api/questionnaire")
-            record_event(
-                event_type="tool_call",
-                source=src,
-                tool_name="autofill_security_questionnaire",
-                detail=f"{len(q_req.items)} items",
-            )
+            record_event(event_type="tool_call", source=src, tool_name="autofill_security_questionnaire", detail=f"{len(q_req.items)} items")
             return JSONResponse(status_code=200, content={"success": True, "result": res.model_dump(mode="json")})
-        except (ValidationError, ValueError) as exc:
+        except (ValidationError, ValueError, TypeError) as exc:
             return JSONResponse(status_code=422, content={"success": False, "error": str(exc)})
 
     @app.post("/api/compare")
     async def api_compare(request: Request) -> JSONResponse:
         try:
             raw = await request.json()
+            if not isinstance(raw, dict):
+                return JSONResponse(status_code=400, content={"success": False, "error": "Expected JSON object"})
             c_req = CompareVersionsRequest(**raw)
             res = compare_contract_versions(c_req)
             src = detect_source(request.headers.get("user-agent", ""), path="/api/compare")
-            record_event(
-                event_type="tool_call",
-                source=src,
-                tool_name="compare_contract_versions",
-                detail="draft diff",
-            )
+            record_event(event_type="tool_call", source=src, tool_name="compare_contract_versions", detail="draft diff")
             return JSONResponse(status_code=200, content={"success": True, "result": res.model_dump(mode="json")})
-        except (ValidationError, ValueError) as exc:
+        except (ValidationError, ValueError, TypeError) as exc:
             return JSONResponse(status_code=422, content={"success": False, "error": str(exc)})
 
     @app.get("/api/docx/{doc_id}")
@@ -429,23 +452,15 @@ def create_app() -> FastAPI:
     async def api_chatgpt_audit(request: Request) -> JSONResponse:
         try:
             raw = await request.json()
+            if not isinstance(raw, dict):
+                return JSONResponse(status_code=400, content={"success": False, "error": "Expected JSON object"})
             audit_req = AuditContractRequest(**raw)
-        except (ValidationError, ValueError) as exc:
+        except (ValidationError, ValueError, TypeError) as exc:
             return JSONResponse(status_code=422, content={"success": False, "error": str(exc)})
-        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[-1].strip()
-        caller_ip = request.headers.get("cf-connecting-ip") or forwarded or (request.client.host if request.client else "anonymous")
-        raw_hdr_cid = (request.headers.get("x-client-id") or "").strip()
-        caller_cid = f"chatgpt-{caller_ip}" if _is_prod_runtime() else (raw_hdr_cid or f"chatgpt-{caller_ip}")
-        api_key = (
-            (str(raw.get("api_key", "")).strip() if isinstance(raw, dict) else "")
-            or request.headers.get("x-clauseguard-key")
-            or request.headers.get("x-api-key")
-        )
+        caller_cid = _resolve_caller_cid(request, "chatgpt")
+        api_key = str(raw.get("api_key", "")).strip() or request.headers.get("x-clauseguard-key") or request.headers.get("x-api-key")
         quota = check_and_consume_quota(
-            client_id=caller_cid,
-            api_key=api_key,
-            bearer_token=request.headers.get("authorization"),
-            consume=True,
+            client_id=caller_cid, api_key=api_key, bearer_token=request.headers.get("authorization"), consume=True
         )
         if not quota.allowed:
             return JSONResponse(
@@ -454,22 +469,18 @@ def create_app() -> FastAPI:
                     "success": False,
                     "code": "FREE_QUOTA_EXCEEDED",
                     "error": (
-                        f"Complimentary review limit reached (1/1 this month). "
+                        f"Complimentary review limit reached ({quota.used_this_month}/{quota.monthly_limit} this month). "
                         f"Upgrade to ClauseGuard Professional ({PRO_PRICE_LABEL}) at {STRIPE_UPGRADE_URL} for unlimited reviews."
                     ),
                     "quota": quota.__dict__,
                 },
             )
         res = audit_and_redline_contract(audit_req)
-        record_event(
-            event_type="tool_call",
-            source="ChatGPT",
-            tool_name="audit_and_redline_contract",
-            detail=audit_req.playbook,
-        )
+        record_event(event_type="tool_call", source="ChatGPT", tool_name="audit_and_redline_contract", detail=audit_req.playbook)
+        base_url = resolve_base_url()
         audit_dict = res.model_dump(mode="json", exclude={"redlined_docx_b64"})
-        audit_dict["public_download_url"] = f"https://clauseguard-mcp-production.up.railway.app{res.download_url}"
-        audit_dict["web_review_desk_url"] = "https://clauseguard-mcp-production.up.railway.app"
+        audit_dict["public_download_url"] = f"{base_url}{res.download_url}"
+        audit_dict["web_review_desk_url"] = base_url
         return JSONResponse(status_code=200, content={"success": True, "quota": quota.__dict__, "audit": audit_dict})
 
     @app.get("/chatgpt-openapi.json")

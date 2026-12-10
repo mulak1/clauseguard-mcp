@@ -107,7 +107,8 @@ async def stripe_webhook_endpoint(request: Request) -> JSONResponse:
 
     event_id = str(event.get("id", "")).strip()
     event_type = str(event.get("type", "")).strip()
-    data_obj = (event.get("data") or {}).get("object") or {}
+    raw_data = event.get("data")
+    data_obj = raw_data.get("object") if isinstance(raw_data, dict) else None
     if not event_id or not isinstance(data_obj, dict):
         return JSONResponse(status_code=400, content={"error": "Missing Stripe event id or data.object."})
 
@@ -141,7 +142,9 @@ async def stripe_webhook_endpoint(request: Request) -> JSONResponse:
         )
         return JSONResponse(status_code=200, content={"received": True, "provisioned": True})
 
-    if event_type in ("charge.refunded", "checkout.session.expired"):
+    if event_type in ("charge.refunded", "charge.dispute.created", "checkout.session.expired"):
+        if event_type == "charge.refunded" and data_obj.get("refunded") is False:
+            return JSONResponse(status_code=200, content={"received": True, "ignored": "partial_refund"})
         session_id = str(
             data_obj.get("checkout_session")
             or (data_obj.get("metadata") or {}).get("checkout_session_id")
@@ -161,20 +164,20 @@ def _render_checkout_page(title: str, body_html: str, *, extra_actions_html: str
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="color-scheme" content="light" />
   <title>{html.escape(title)} — ClauseGuard Pro</title>
   <style>
     *, *::before, *::after {{ box-sizing: border-box; }}
-    body {{ font-family: system-ui, -apple-system, sans-serif; background: #0b1020; color: #eef2ff; margin: 0; padding: 2rem 1rem; }}
-    .card {{ max-width: 640px; margin: 2rem auto; background: #131a2e; border: 1px solid #26314f; border-radius: 14px; padding: 2rem; }}
-    h1 {{ margin-top: 0; font-size: 1.5rem; }}
-    .key-box {{ background: #090d1a; border: 1px solid #334166; border-radius: 10px; padding: 1rem; font-family: ui-monospace, SFMono-Regular, monospace; word-break: break-all; font-size: 0.95rem; margin: 1rem 0; color: #7dd3fc; }}
+    body {{ font-family: system-ui, -apple-system, sans-serif; background: #f9f9f9; color: #1f201d; margin: 0; padding: 2rem 1rem; }}
+    .card {{ max-width: 640px; margin: 2rem auto; background: #ffffff; border: 1px solid #e2e4df; border-radius: 18px; padding: 2rem; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }}
+    h1 {{ margin-top: 0; font-size: 1.55rem; color: #1f201d; }}
+    .key-box {{ background: #f1f5f4; border: 1px solid #b8d8d4; border-radius: 10px; padding: 1rem; font-family: ui-monospace, SFMono-Regular, monospace; word-break: break-all; font-size: 0.95rem; margin: 1rem 0; color: #0f4f49; }}
     .btn-row {{ display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; align-items: center; }}
-    .btn {{ display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.65rem 1.2rem; border-radius: 10px; background: #2563eb; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 0.95rem; border: 1px solid transparent; cursor: pointer; font-family: inherit; }}
-    .btn.secondary {{ background: #1e293b; border-color: #475569; }}
-    .btn:focus-visible {{ outline: 2px solid #93c5fd; outline-offset: 3px; }}
+    .btn {{ display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.65rem 1.2rem; border-radius: 10px; background: #1b6e66; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 0.95rem; border: 1px solid transparent; cursor: pointer; font-family: inherit; }}
+    .btn.secondary {{ background: #ffffff; color: #1f201d; border-color: #cbd0c8; }}
+    .btn:focus-visible {{ outline: 2px solid #1b6e66; outline-offset: 3px; }}
     form {{ margin: 0; }}
-    p {{ color: #cbd5e1; line-height: 1.6; }}
+    p {{ color: #4b4d47; line-height: 1.6; }}
   </style>
 </head>
 <body>

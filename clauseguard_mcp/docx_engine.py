@@ -30,18 +30,15 @@ def sanitize_docx_filename(filename: str) -> str:
 
 
 def store_docx_artifact(filename: str, docx_bytes: bytes) -> str:
-    """Store generated .docx bytes and return an immutable doc_id."""
-    doc_id = f"doc_{uuid.uuid4().hex[:12]}"
+    """Store generated .docx bytes under unguessable 128-bit doc_id and {doc_id}_{safe_name} keys."""
+    doc_id = f"doc_{uuid.uuid4().hex}"
     safe_name = sanitize_docx_filename(filename)
     _DOCX_STORE[doc_id] = (safe_name, docx_bytes)
-    if len(_DOCX_STORE) > 60:
-        oldest_doc = next(iter(_DOCX_STORE))
-        _DOCX_STORE.pop(oldest_doc, None)
-    _FILENAME_STORE[safe_name] = (safe_name, docx_bytes)
+    while len(_DOCX_STORE) > 60:
+        _DOCX_STORE.pop(next(iter(_DOCX_STORE)), None)
     _FILENAME_STORE[f"{doc_id}_{safe_name}"] = (safe_name, docx_bytes)
-    if len(_FILENAME_STORE) > 60:
-        oldest_key = next(iter(_FILENAME_STORE))
-        _FILENAME_STORE.pop(oldest_key, None)
+    while len(_FILENAME_STORE) > 60:
+        _FILENAME_STORE.pop(next(iter(_FILENAME_STORE)), None)
     return doc_id
 
 
@@ -51,15 +48,8 @@ def get_docx_artifact(doc_id: str) -> tuple[str, bytes] | None:
 
 
 def get_docx_by_filename(filename: str) -> tuple[str, bytes] | None:
-    """Retrieve stored (filename, docx_bytes) by filename or doc_id."""
-    if filename in _FILENAME_STORE:
-        return _FILENAME_STORE[filename]
-    safe = sanitize_docx_filename(filename)
-    if safe in _FILENAME_STORE:
-        return _FILENAME_STORE[safe]
-    if filename in _DOCX_STORE:
-        return _DOCX_STORE[filename]
-    return None
+    """Retrieve stored (filename, docx_bytes) by unguessable {doc_id}_{filename} or doc_id."""
+    return _FILENAME_STORE.get(filename) or _DOCX_STORE.get(filename)
 
 
 def extract_text_from_docx_bytes(docx_bytes: bytes) -> str:

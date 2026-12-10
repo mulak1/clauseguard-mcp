@@ -66,12 +66,32 @@ function setTimeGreeting() {
   if (el) el.textContent = `${period}. Let's compare your agreement against your playbook.`;
 }
 
+function getOrCreateWebClientId() {
+  try {
+    const existing = localStorage.getItem('cg_web_client_id');
+    if (existing && existing.startsWith('cg_web_')) return existing;
+    const rand = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+      : Math.random().toString(36).slice(2, 14);
+    const created = `cg_web_${rand}`;
+    localStorage.setItem('cg_web_client_id', created);
+    return created;
+  } catch {
+    return `cg_web_${Math.random().toString(36).slice(2, 14)}`;
+  }
+}
+
 async function initStudio() {
   setTimeGreeting();
+  const cidInput = document.getElementById('clientIdInput');
+  if (cidInput && (!cidInput.value || cidInput.value === 'general-counsel-desk')) {
+    cidInput.value = getOrCreateWebClientId();
+  }
   if (window.__CG_ATTRIBUTION && typeof window.__CG_ATTRIBUTION.applyStudioAttribution === 'function') {
     window.__CG_ATTRIBUTION.applyStudioAttribution();
   }
-  const savedKey = localStorage.getItem('cg_pro_key') || '';
+  let savedKey = '';
+  try { savedKey = localStorage.getItem('cg_pro_key') || ''; } catch {}
   if (savedKey) {
     document.getElementById('apiKeyInput').value = savedKey;
     await verifyAndApplyKey(savedKey);

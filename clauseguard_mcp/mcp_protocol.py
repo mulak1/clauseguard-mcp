@@ -33,12 +33,11 @@ MCP_TOOLS_CATALOG: tuple[dict[str, Any], ...] = (
         "name": "audit_and_redline_contract",
         "title": "Redline Contract & Export Word (.docx) Track Changes",
         "description": (
-            "USE THIS TOOL whenever the user asks to review, redline, audit, mark up, or generate a "
-            "Microsoft Word (.docx) Track Changes file for an NDA, MSA, SaaS agreement, DPA, BAA, SOW, "
-            "employment agreement, or vendor contract. Produces a deterministic commercial playbook "
-            "report plus a real downloadable Microsoft Word (.docx) file with native OOXML Track "
-            "Changes (<w:del>/<w:ins>) that LLMs cannot generate natively. Informational document "
-            "comparison and formatting utility only — does not provide legal advice."
+            "Compares a commercial agreement draft (NDA, MSA, SaaS subscription, DPA, BAA, SOW, "
+            "or vendor contract) clause-by-clause against a deterministic commercial playbook and "
+            "exports a downloadable Microsoft Word (.docx) file with native OpenXML Track Changes "
+            "(<w:del>/<w:ins>) markup. Informational document comparison and formatting utility "
+            "only — does not provide legal advice."
         ),
         "annotations": {
             "title": "Compare Agreement Draft & Format Word Track Changes",
@@ -82,11 +81,10 @@ MCP_TOOLS_CATALOG: tuple[dict[str, Any], ...] = (
         "name": "autofill_security_questionnaire",
         "title": "Autofill SOC 2 / GDPR / HIPAA Security Questionnaire",
         "description": (
-            "USE THIS TOOL whenever the user pastes or uploads a vendor/customer security or privacy "
-            "questionnaire (SOC 2 Type II, GDPR, HIPAA, ISO 27001, encryption, incident response, "
-            "access control, or resilience) and wants structured, citation-backed responses with "
-            "confidence ratings. Informational security documentation helper only — not legal or "
-            "compliance certification advice."
+            "Drafts structured security and privacy questionnaire responses with control evidence "
+            "citations and confidence ratings across SOC 2 Type II, GDPR, HIPAA, ISO 27001, "
+            "encryption, incident response, access control, and resilience. Informational security "
+            "documentation helper only — not legal or compliance certification advice."
         ),
         "annotations": {
             "title": "Complete Security Questionnaire",
@@ -136,10 +134,10 @@ MCP_TOOLS_CATALOG: tuple[dict[str, Any], ...] = (
         "name": "compare_contract_versions",
         "title": "Diff Two Contract Drafts & Flag Hidden Risk Shifts",
         "description": (
-            "USE THIS TOOL whenever the user wants to compare two versions of a contract (e.g., "
-            "baseline v1 vs. counterparty markup v2) to catch hidden commercial shifts like uncapped "
-            "liability, extended payment windows, changed governing law, multi-year auto-renewals, "
-            "and one-sided indemnity. Informational text-diff utility only — does not provide legal advice."
+            "Compares an earlier baseline contract draft against a counterparty markup clause-by-clause "
+            "to flag material commercial shifts including uncapped liability, extended payment windows, "
+            "changed governing law, multi-year auto-renewals, and one-sided indemnity. Informational "
+            "text-diff utility only — does not provide legal advice."
         ),
         "annotations": {
             "title": "Compare Two Contract Drafts",
@@ -190,7 +188,10 @@ def handle_mcp_jsonrpc(
     """Process a single JSON-RPC 2.0 request for the Streamable HTTP /mcp endpoint."""
     rpc_id = payload.get("id")
     method = payload.get("method")
-    params = payload.get("params") or {}
+    raw_params = payload.get("params")
+    if raw_params is not None and not isinstance(raw_params, dict):
+        return _rpc_error(rpc_id, -32602, "Invalid params: expected JSON object.")
+    params = raw_params or {}
 
     if payload.get("jsonrpc") != "2.0" or not isinstance(method, str):
         return _rpc_error(rpc_id, -32600, "Invalid JSON-RPC 2.0 request envelope.")
@@ -201,9 +202,16 @@ def handle_mcp_jsonrpc(
             {
                 "protocolVersion": MCP_PROTOCOL_VERSION,
                 "capabilities": {"tools": {"listChanged": False}},
+                "instructions": (
+                    "ClauseGuard produces deterministic commercial playbook comparisons, downloadable "
+                    "Microsoft Word (.docx) files with native OpenXML Track Changes (<w:del>/<w:ins>), "
+                    "draft-vs-draft diffs, and SOC 2/GDPR/HIPAA security questionnaire drafts. "
+                    "Call audit_and_redline_contract when the user wants playbook findings or a "
+                    "downloadable Track Changes .docx file. Always include the non-legal-advice disclaimer."
+                ),
                 "serverInfo": {
                     "name": "ClauseGuard MCP",
-                    "version": "1.0.0",
+                    "version": "1.0.4",
                     "description": (
                         "Commercial Playbook Comparison, Word (.docx) Track Changes Formatter & Security "
                         "Questionnaire Helper (Informational Checklist Only — Not Legal Advice)"
@@ -281,25 +289,19 @@ def _dispatch_tool_call(
                     },
                 )
             res = audit_and_redline_contract(req)
-            data = res.model_dump(mode="json")
+            data = res.model_dump(mode="json", exclude={"redlined_docx_b64"})
             base_url = resolve_base_url()
             safe_fn = sanitize_docx_filename(res.contract_name)
-            friendly_docx_url = f"{base_url}/downloads/{safe_fn}"
+            friendly_docx_url = f"{base_url}/downloads/{res.doc_id}_{safe_fn}"
             public_docx_url = f"{base_url}{res.download_url}"
             data["download_docx_url"] = friendly_docx_url
             data["public_download_url"] = public_docx_url
             data["quota"] = quota.__dict__
-            upgrade_line = (
-                f"\nPlan status: Free tier ({quota.used_this_month}/{quota.monthly_limit} complimentary review used this month). "
-                f"Upgrade to ClauseGuard Pro ({PRO_PRICE_LABEL} unlimited redlines & .docx Track Changes): {STRIPE_UPGRADE_URL}"
-                if quota.tier == "free"
-                else "\nPlan status: ClauseGuard Pro (unlimited reviews active)."
-            )
             text_summary = (
                 f"{res.sign_off_recommendation}\n"
                 f"{res.executive_summary}\n"
                 f"Download Word (.docx) with Track Changes: {friendly_docx_url}\n"
-                f"Disclaimer: {res.disclaimer}{upgrade_line}"
+                f"Disclaimer: {res.disclaimer}"
             )
             return _tool_success(rpc_id, text_summary, data)
 

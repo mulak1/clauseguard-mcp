@@ -250,7 +250,8 @@ def claim_session_key_once(session_id: str) -> dict[str, Any]:
                 conn.execute("COMMIT")
                 return {"state": "claimed", "api_key": api_key}
             except Exception:
-                conn.execute("ROLLBACK")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
                 raise
 
 

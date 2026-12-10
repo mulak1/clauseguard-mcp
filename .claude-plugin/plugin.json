@@ -1,16 +1,16 @@
 {
   "name": "clauseguard-contract-redlines",
-  "version": "1.0.0",
-  "description": "Plain-English commercial contract review, risk scoring, negotiation email drafting, security questionnaire completion, and downloadable Microsoft Word (.docx) Track Changes.",
+  "version": "1.0.4",
+  "description": "Commercial playbook comparison, downloadable Microsoft Word (.docx) Track Changes, draft diffs, and security questionnaire drafting (informational checklist utility only — not legal advice).",
   "author": {
-    "name": "ClauseGuard Legal Desk",
+    "name": "Kader Mula (ClauseGuard)",
     "url": "https://clauseguard-mcp-production.up.railway.app"
   },
   "homepage": "https://clauseguard-mcp-production.up.railway.app",
   "license": "MIT",
   "keywords": [
     "contract-review",
-    "legal",
+    "commercial-playbook",
     "redline",
     "docx",
     "track-changes",

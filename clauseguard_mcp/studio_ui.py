@@ -19,7 +19,13 @@ def render_studio_html() -> str:
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClauseGuard — Commercial Playbook Comparison, Word Track Changes &amp; Security Desk</title>
+  <title>ClauseGuard — Commercial Contract Redlines, Word (.docx) Track Changes &amp; MCP</title>
+  <meta name="description" content="Compare MSAs, NDAs, and DPAs against commercial playbooks and export native Microsoft Word (.docx) Track Changes in your browser or Claude/ChatGPT MCP. 1 free review/mo, $49.99/mo Pro." />
+  <link rel="canonical" href="https://clauseguard-mcp-production.up.railway.app/" />
+  <meta property="og:title" content="ClauseGuard — Commercial Contract Redlines &amp; Word (.docx) Track Changes" />
+  <meta property="og:description" content="Instant deterministic playbook redlines, native Word (.docx) Track Changes, draft diffs, and SOC 2/GDPR security questionnaires. Zero contract storage." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" href="/icon.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -63,7 +69,7 @@ def render_studio_html() -> str:
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms &amp; Disclaimer</a>
         <span id="planBadgeText" style="color:var(--accent);font-weight:600;">Complimentary Plan (1 Review / Month)</span>
-        <a id="headerUpgradeLink" href="https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">Upgrade ($49.99) →</a>
+        <a id="headerUpgradeLink" href="https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">Upgrade ($49.99/mo) →</a>
       </div>
     </div>
   </header>
@@ -79,11 +85,11 @@ def render_studio_html() -> str:
     <section class="kpi-strip">
       <div class="kpi-tile">
         <div class="kpi-val" id="kpiInitialVal" style="color:var(--negative);">98/100</div>
-        <div class="kpi-cap" id="kpiInitialCap">CRITICAL initial risk exposure —Initial Draft Risk</div>
+        <div class="kpi-cap" id="kpiInitialCap">CRITICAL initial risk exposure — Initial Draft Risk</div>
       </div>
       <div class="kpi-tile">
         <div class="kpi-val" id="kpiPostVal" style="color:var(--positive);">20/100</div>
-        <div class="kpi-cap" id="kpiPostCap">5 of 5 revisions applied —After Your Redlines</div>
+        <div class="kpi-cap" id="kpiPostCap">5 of 5 revisions applied — After Your Redlines</div>
       </div>
       <div class="kpi-tile">
         <div class="kpi-val" id="kpiStandardVal" style="font-size:20px;">Balanced Buyer Standard</div>

@@ -265,6 +265,7 @@ STUDIO_CSS = """    :root {
       text-decoration: none;
       display: inline-flex;
       align-items: center;
+      min-height: 44px;
       gap: 0.4rem;
     }
     button:hover, .btn:hover { background: #145750; }
