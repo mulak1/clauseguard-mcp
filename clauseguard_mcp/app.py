@@ -16,6 +16,9 @@ import uvicorn
 
 from clauseguard_mcp.analytics import detect_source, get_analytics_snapshot, record_event, render_analytics_html
 from clauseguard_mcp.audit_engine import audit_and_redline_contract, build_custom_redlined_docx
+from clauseguard_mcp.billing_router import billing_router
+from clauseguard_mcp.compare_catalog import sanitize_ref
+from clauseguard_mcp.compare_router import compare_router
 from clauseguard_mcp.docx_engine import extract_text_from_b64_docx, get_docx_artifact, get_docx_by_filename
 from clauseguard_mcp.mcp_protocol import MCP_PROTOCOL_VERSION, MCP_TOOLS_CATALOG, handle_mcp_jsonrpc
 from clauseguard_mcp.models import AuditContractRequest, CompareVersionsRequest, CustomDocxRequest, QuestionnaireRequest
@@ -27,6 +30,7 @@ from clauseguard_mcp.openapi_schema import build_chatgpt_openapi_spec
 from clauseguard_mcp.playbooks import SAMPLE_CONTRACTS, SAMPLE_DIFF_VERSIONS, SAMPLE_QUESTIONNAIRE
 from clauseguard_mcp.questionnaire_engine import autofill_security_questionnaire, compare_contract_versions
 from clauseguard_mcp.studio_pages import render_about_html, render_docs_html, render_privacy_html, render_terms_html
+from clauseguard_mcp.studio_styles import FAVICON_SVG
 from clauseguard_mcp.studio_ui import render_studio_html
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -76,11 +80,8 @@ def create_app() -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def get_studio(request: Request) -> HTMLResponse:
-        sid = request.query_params.get("session_id", "").strip()
-        if request.query_params.get("pro_activated") == "1" and sid.startswith("cs_"):
-            record_event(event_type="pro_unlock", source="Web Desk", detail="Stripe Redirect")
-        else:
-            record_event(event_type="page_view", source="Web Desk", detail="/")
+        ref = sanitize_ref(request.query_params.get("ref") or request.headers.get("x-clauseguard-ref"))
+        record_event(event_type="page_view", source="Web Desk", detail="/", ref=ref)
         return HTMLResponse(content=render_studio_html())
 
     @app.get("/analytics", response_class=HTMLResponse)
@@ -114,21 +115,7 @@ def create_app() -> FastAPI:
 
     @app.get("/favicon.svg")
     def get_favicon_svg() -> Response:
-        svg = (
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
-            '<rect width="48" height="48" rx="11" fill="#09221F" stroke="#1B6E66" stroke-width="2"/>'
-            '<path d="M24 6L38 10.5V24.5C38 33.5 32 39.5 24 43C16 39.5 10 33.5 10 24.5V10.5L24 6Z" fill="#134E4A" stroke="#5ED4C6" stroke-width="1.5"/>'
-            '<rect x="14" y="11" width="20" height="24" rx="3" fill="#F8FAFC"/>'
-            '<rect x="16.5" y="14" width="10" height="2" rx="1" fill="#0F172A"/>'
-            '<rect x="16.5" y="18" width="15" height="4" rx="1.5" fill="#FEE2E2"/>'
-            '<rect x="18" y="19.3" width="12" height="1.4" rx="0.7" fill="#DC2626"/>'
-            '<rect x="16.5" y="23.5" width="15" height="4" rx="1.5" fill="#D1FAE5"/>'
-            '<rect x="18" y="24.8" width="12" height="1.4" rx="0.7" fill="#059669"/>'
-            '<circle cx="33.5" cy="33.5" r="6.5" fill="#10B981" stroke="#F8FAFC" stroke-width="1.5"/>'
-            '<path d="M30.8 33.6L32.6 35.4L36.4 31.6" stroke="#FFFFFF" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
-            "</svg>"
-        )
-        return Response(content=svg, media_type="image/svg+xml")
+        return Response(content=FAVICON_SVG, media_type="image/svg+xml")
 
     @app.get("/favicon.ico")
     def get_favicon_ico() -> Response:
@@ -263,13 +250,14 @@ def create_app() -> FastAPI:
         params = payload.get("params") or {}
         client_info = params.get("clientInfo") or {}
         src = detect_source(request.headers.get("user-agent", ""), path="/mcp", client_name=str(client_info.get("name", "")))
+        ref = sanitize_ref(request.headers.get("x-clauseguard-ref"))
         if method in ("initialize", "tools/list"):
-            record_event(event_type="mcp_connect", source=src, detail=method)
+            record_event(event_type="mcp_connect", source=src, detail=method, ref=ref)
         elif method == "tools/call":
             t_name = str(params.get("name", "-"))
             t_args = params.get("arguments") or {}
             pb = str(t_args.get("playbook", "")) if isinstance(t_args, dict) else ""
-            record_event(event_type="tool_call", source=src, tool_name=t_name, detail=pb or "MCP tool")
+            record_event(event_type="tool_call", source=src, tool_name=t_name, detail=pb or "MCP tool", ref=ref)
 
         if payload.get("id") is None and method.startswith("notifications/"):
             return Response(status_code=202)
@@ -346,11 +334,13 @@ def create_app() -> FastAPI:
 
         res = audit_and_redline_contract(audit_req)
         src = detect_source(request.headers.get("user-agent", ""), path="/api/audit")
+        ref = sanitize_ref(request.headers.get("x-clauseguard-ref"))
         record_event(
             event_type="tool_call",
             source=src,
             tool_name="audit_and_redline_contract",
             detail=audit_req.playbook,
+            ref=ref,
         )
         audit_dict = res.model_dump(mode="json")
         audit_dict["public_download_url"] = f"https://clauseguard-mcp-production.up.railway.app{res.download_url}"
@@ -486,6 +476,8 @@ def create_app() -> FastAPI:
     def get_chatgpt_openapi() -> JSONResponse:
         return JSONResponse(content=build_chatgpt_openapi_spec())
 
+    app.include_router(billing_router)
+    app.include_router(compare_router)
     return app
 
 

@@ -1,0 +1,142 @@
+{
+  "competitors": [
+    {
+      "slug": "spotdraft",
+      "name": "SpotDraft",
+      "category": "Mid-Market CLM Platform",
+      "headline": "ClauseGuard vs. SpotDraft: Instant .docx Playbook Redlines Without Full CLM Setup",
+      "metaTitle": "ClauseGuard vs. SpotDraft | Fast Contract Redlines & MCP ($49.99)",
+      "metaDescription": "Compare ClauseGuard ($49.99 Pro, 1 free review/mo) vs. SpotDraft CLM: instant Word Track Changes, draft diffs & MCP without annual CLM lock-in.",
+      "summary": "SpotDraft is an end-to-end CLM platform for scaling legal teams needing intake forms, approval workflows, e-signature, and a contract repository. ClauseGuard is a stateless commercial playbook checker and native OpenXML .docx Track Changes tool ($49.99 Pro; 1 complimentary review/month) built for fast browser and Claude/ChatGPT MCP redlines.",
+      "keepWhen": "Keep SpotDraft when your company needs centralized legal intake, multi-stage approval routing, Clickthrough/e-signature, and a permanent contract repository.",
+      "switchWhen": "Use ClauseGuard when you want immediate third-party MSA, NDA, or DPA redlines in native Word Track Changes for $49.99 without CLM onboarding.",
+      "defaultPreset": "predatory_msa",
+      "rows": [
+        ["Primary Focus", "Stateless commercial playbook redlines, draft diffs & security questionnaires", "Full-lifecycle CLM with intake, workflows & repository"],
+        ["Pricing & Entry", "1 free review/month; $49.99 Pro unlimited", "Annual quote-based CLM subscription"],
+        ["Word Track Changes", "Downloadable .docx with native <w:del>/<w:ins> markup", "In-platform editor & Word sync inside CLM workspace"],
+        ["Claude & ChatGPT MCP", "Native Streamable HTTP MCP + Browser Web Desk", "VerifAI embedded inside SpotDraft CLM"],
+        ["Data Retention", "Ephemeral RAM only; zero contract storage", "Persistent searchable CLM repository"]
+      ],
+      "faqs": [
+        ["How is ClauseGuard different from SpotDraft?", "SpotDraft manages the full contract lifecycle (intake, approvals, signing, storage). ClauseGuard focuses purely on fast first-pass commercial playbook grading, native .docx Track Changes, draft diffs, and security questionnaires at $49.99 Pro."],
+        ["Can we run ClauseGuard inside ChatGPT or Claude?", "Yes. ClauseGuard connects via Streamable HTTP MCP to Claude and ChatGPT and also runs directly in the browser with 1 free review/month."]
+      ]
+    },
+    {
+      "slug": "legalfly",
+      "name": "LEGALFLY",
+      "category": "AI Legal Review & Word Add-In",
+      "headline": "ClauseGuard vs. LEGALFLY: Transparent $49.99 Playbook Redlines in Browser & MCP",
+      "metaTitle": "ClauseGuard vs. LEGALFLY | Browser & MCP .docx Redlines ($49.99)",
+      "metaDescription": "Compare ClauseGuard ($49.99 Pro) vs. LEGALFLY: deterministic commercial playbooks, native Word Track Changes & Claude/ChatGPT MCP with zero enterprise demo.",
+      "summary": "LEGALFLY offers multi-agent legal review and Microsoft Word add-in workflows tailored to enterprise legal departments and law firms. ClauseGuard delivers deterministic commercial playbook redlines, native .docx Track Changes, draft diffs, and security questionnaire drafting in the browser or via Claude/ChatGPT MCP for $49.99 Pro.",
+      "keepWhen": "Keep LEGALFLY when your legal department wants custom enterprise multi-agent review inside Microsoft Word with firm-level governance.",
+      "switchWhen": "Use ClauseGuard when you want self-serve $49.99 Pro redlining, instant .docx Track Changes without a Word add-in, and native Claude/ChatGPT MCP integration.",
+      "defaultPreset": "supercap_renewal",
+      "rows": [
+        ["Access Model", "Self-serve browser desk + Claude/ChatGPT MCP; zero sales call", "Enterprise sales onboarding + Microsoft Word add-in"],
+        ["Pricing", "1 free review/month; $49.99 Pro unlimited", "Custom enterprise seat licensing"],
+        ["Word Output", "Native OpenXML .docx Track Changes downloadable anywhere", "Inline Word add-in redlines"],
+        ["Check Engine", "Deterministic commercial playbook checklist + missing-clause scan", "Multi-agent generative legal review"],
+        ["Data Storage", "Zero retention (ephemeral RAM only)", "Enterprise workspace & anonymization pipeline"]
+      ],
+      "faqs": [
+        ["Does ClauseGuard require a sales demo like LEGALFLY?", "No. You can run 1 complimentary review per month immediately in the browser or MCP and unlock unlimited Pro access for $49.99 via Stripe."],
+        ["Is ClauseGuard legal advice?", "No. ClauseGuard is an informational commercial checklist and Word Track Changes utility, not a law firm or substitute for licensed counsel."]
+      ]
+    },
+    {
+      "slug": "robin-ai",
+      "name": "Robin AI",
+      "category": "AI Contract Copilot & Managed Services",
+      "headline": "ClauseGuard vs. Robin AI: Self-Serve $49.99 .docx Redlines Without Managed Retainers",
+      "metaTitle": "ClauseGuard vs. Robin AI | Self-Serve .docx Redlines ($49.99)",
+      "metaDescription": "Compare ClauseGuard ($49.99 Pro, 1 free review/mo) vs. Robin AI: instant Word Track Changes, draft diffs & MCP connectors with zero annual contract.",
+      "summary": "Robin AI combines an AI contract copilot (Word add-in and web repository) with optional managed legal services for high-volume corporate legal teams. ClauseGuard is a lightweight, self-serve commercial playbook checker and .docx Track Changes formatter ($49.99 Pro) available in the browser and inside Claude and ChatGPT.",
+      "keepWhen": "Keep Robin AI when you need managed human-in-the-loop legal review alongside a centralized contract repository.",
+      "switchWhen": "Use ClauseGuard when you want fast, self-serve commercial redlining and native .docx Track Changes for $49.99 with zero annual commitment.",
+      "defaultPreset": "predatory_msa",
+      "rows": [
+        ["Delivery Model", "100% self-serve Web Desk + Claude/ChatGPT MCP", "AI copilot + optional managed legal team"],
+        ["Pricing", "1 free review/month; $49.99 Pro unlimited", "Custom annual platform & managed service tiers"],
+        ["Word Track Changes", "Instant downloadable .docx (<w:del>/<w:ins>)", "Word add-in & platform editor"],
+        ["Security Questionnaires", "Built-in SOC 2 / GDPR / HIPAA questionnaire desk", "Focused on contract review & repository queries"],
+        ["Confidentiality", "Stateless RAM processing; zero contract storage", "Cloud contract repository"]
+      ],
+      "faqs": [
+        ["Does ClauseGuard include human attorneys like Robin AI managed services?", "No. ClauseGuard is a deterministic commercial playbook and Word Track Changes tool ($49.99 Pro) designed for fast first-pass prep before attorney sign-off."],
+        ["What contract types work best in ClauseGuard?", "Commercial MSAs, NDAs, SaaS subscriptions, GDPR DPAs, and HIPAA BAAs."]
+      ]
+    },
+    {
+      "slug": "docusign-iam",
+      "name": "DocuSign IAM",
+      "category": "Enterprise Agreement Management Suite",
+      "headline": "ClauseGuard vs. DocuSign IAM: Instant Playbook Redlines Before You Send for Signature",
+      "metaTitle": "ClauseGuard vs. DocuSign IAM | Fast .docx Redlines ($49.99)",
+      "metaDescription": "Compare ClauseGuard ($49.99 Pro) vs. DocuSign IAM: instant commercial playbook redlines, Word Track Changes & MCP without enterprise CLM cost.",
+      "summary": "DocuSign IAM (Intelligent Agreement Management) and Navigator pair e-signature with enterprise agreement repositories and AI extraction. ClauseGuard focuses specifically on pre-signature commercial playbook redlining, native .docx Track Changes, draft diffs, and security questionnaires for $49.99 Pro.",
+      "keepWhen": "Keep DocuSign IAM when you need enterprise e-signature workflows, CRM connectors, and post-signature agreement analytics.",
+      "switchWhen": "Use ClauseGuard right before signature to redline third-party MSAs, NDAs, and DPAs into native Word Track Changes for $49.99.",
+      "defaultPreset": "supercap_renewal",
+      "rows": [
+        ["Workflow Stage", "Pre-signature playbook redlines, draft diffs & security questionnaires", "E-signature, Navigator repository & post-signature IAM"],
+        ["Pricing", "1 free review/month; $49.99 Pro unlimited", "Per-user/envelope enterprise IAM plans"],
+        ["Word Track Changes", "Native OpenXML .docx export in seconds", "CLM add-on required for advanced redlining"],
+        ["AI Connectors", "Direct Claude & ChatGPT MCP + Web Desk", "DocuSign AI inside DocuSign ecosystem"],
+        ["Data Footprint", "Zero storage (ephemeral RAM)", "Persistent DocuSign Navigator archive"]
+      ],
+      "faqs": [
+        ["Can we use ClauseGuard alongside DocuSign?", "Yes. Many founders and deal desks redline third-party .docx contracts in ClauseGuard first, agree on final wording, and then send the clean PDF via DocuSign."],
+        ["Does ClauseGuard store signed agreements?", "No. ClauseGuard is stateless and processes contracts strictly in ephemeral RAM."]
+      ]
+    },
+    {
+      "slug": "linksquares",
+      "name": "LinkSquares",
+      "category": "In-House Legal CLM & Analyze",
+      "headline": "ClauseGuard vs. LinkSquares: Fast Pre-Signature Redlines Without Annual CLM Overhead",
+      "metaTitle": "ClauseGuard vs. LinkSquares | Fast .docx Redlines & MCP ($49.99)",
+      "metaDescription": "Compare ClauseGuard ($49.99 Pro) vs. LinkSquares: instant Word Track Changes, draft diffs & Claude/ChatGPT MCP without enterprise CLM onboarding.",
+      "summary": "LinkSquares (Finalize and Analyze) is an enterprise CLM and post-signature analytics platform for in-house legal departments. ClauseGuard is a self-serve commercial playbook checker and native .docx Track Changes utility ($49.99 Pro; 1 free review/month) built for speed in the browser or inside Claude and ChatGPT.",
+      "keepWhen": "Keep LinkSquares when your in-house legal team needs post-signature portfolio analytics, legal task management, and a full CLM repository.",
+      "switchWhen": "Use ClauseGuard when you need fast third-party redlining, draft-vs-draft diffs, and security questionnaire answers for $49.99.",
+      "defaultPreset": "predatory_msa",
+      "rows": [
+        ["Core Strength", "Fast pre-signature playbook redlines & .docx Track Changes", "End-to-end CLM (Finalize) & portfolio analytics (Analyze)"],
+        ["Pricing", "1 free review/month; $49.99 Pro unlimited", "Annual enterprise CLM contracts"],
+        ["Setup Time", "Instant (browser or Claude/ChatGPT MCP)", "Multi-week implementation & migration"],
+        ["Word Track Changes", "Native OpenXML .docx downloadable anywhere", "Finalize workflow & Word integration"],
+        ["Data Storage", "Zero retention (ephemeral RAM)", "Centralized enterprise legal repository"]
+      ],
+      "faqs": [
+        ["Is ClauseGuard a full CLM replacement for LinkSquares?", "No. LinkSquares is a full CLM and analytics suite; ClauseGuard is a focused $49.99 redlining, draft-diff, and security-questionnaire tool with zero setup."],
+        ["How fast can I generate a Track Changes .docx?", "In seconds—paste contract text or upload a .docx in the browser or call ClauseGuard inside ChatGPT or Claude."]
+      ]
+    },
+    {
+      "slug": "concord",
+      "name": "Concord",
+      "category": "All-in-One Contract Management",
+      "headline": "ClauseGuard vs. Concord: Native Word .docx Redlines & MCP Without Switching Editors",
+      "metaTitle": "ClauseGuard vs. Concord | Native .docx Redlines & MCP ($49.99)",
+      "metaDescription": "Compare ClauseGuard ($49.99 Pro, 1 free review/mo) vs. Concord CLM: native Word Track Changes, commercial playbooks & Claude/ChatGPT MCP.",
+      "summary": "Concord is a browser-based contract management platform combining a collaborative editor, approval workflows, e-signature, and deadline tracking. ClauseGuard lets you stay in standard Microsoft Word (.docx) or Claude/ChatGPT MCP, running deterministic commercial playbook checks and outputting native Track Changes for $49.99 Pro.",
+      "keepWhen": "Keep Concord when you want counterparties to negotiate inside a shared browser editor with built-in e-signature and renewal reminders.",
+      "switchWhen": "Use ClauseGuard when counterparties insist on exchanging Microsoft Word (.docx) Track Changes and you want instant $49.99 playbook redlines.",
+      "defaultPreset": "supercap_renewal",
+      "rows": [
+        ["Negotiation Format", "Standard Microsoft Word (.docx) native Track Changes", "Proprietary browser editor + Word import/export"],
+        ["Pricing", "1 free review/month; $49.99 Pro unlimited", "Per-tier annual CLM plans"],
+        ["AI Connectors", "Streamable HTTP MCP for Claude & ChatGPT + Web Desk", "In-platform CLM AI tools"],
+        ["Security Questionnaires", "Included SOC 2 / GDPR / HIPAA autofill desk", "Focused on contract lifecycle workflows"],
+        ["Data Retention", "Ephemeral RAM only; zero stored contracts", "Cloud contract repository & renewal alerts"]
+      ],
+      "faqs": [
+        ["Why choose native .docx Track Changes over a browser CLM editor?", "Enterprise procurement and outside counsel almost always redline in Microsoft Word. ClauseGuard outputs clean native OpenXML Track Changes so counterparties never have to create an account."],
+        ["What does ClauseGuard Pro ($49.99) include?", "Unlimited commercial playbook reviews, downloadable .docx Track Changes, draft-vs-draft diffs, and security questionnaire autofills."]
+      ]
+    }
+  ]
+}

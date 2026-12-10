@@ -1,0 +1,243 @@
+{
+  "siteUrl": "https://clauseguard-mcp-production.up.railway.app",
+  "brand": "ClauseGuard",
+  "updatedDate": "2026-12-05",
+  "competitors": [
+    {
+      "slug": "spellbook",
+      "name": "Spellbook",
+      "category": "Microsoft Word AI Drafting Add-in",
+      "headline": "ClauseGuard vs. Spellbook: Instant Browser & MCP Playbook Redlines Without a Word Add-In",
+      "metaTitle": "ClauseGuard vs. Spellbook | Deterministic Playbook Redlines & MCP ($49.99)",
+      "metaDescription": "Compare ClauseGuard ($49.99 Pro, 1 free review/mo) vs. Spellbook: instant .docx Track Changes without Word add-ins, MCP connectors & zero-retention checks.",
+      "summary": "Spellbook is an AI legal drafting assistant built primarily as a Microsoft Word desktop add-in (with an Associate web workspace) for law firms and in-house counsel. ClauseGuard is a stateless commercial playbook checker and native OpenXML .docx Track Changes utility ($49.99 Pro; 1 complimentary review/month) available directly in your browser or inside Claude and ChatGPT via MCP.",
+      "keepWhen": "Keep Spellbook when your legal team wants open-ended generative LLM drafting inside a Microsoft Word desktop add-in with firm-wide Associate workflows.",
+      "switchWhen": "Use ClauseGuard when you want deterministic playbook checklists, instant Word (.docx) Track Changes in the browser or Claude/ChatGPT MCP, and transparent $49.99 pricing.",
+      "defaultPreset": "predatory_msa",
+      "rows": [
+        [
+          "Deployment & Interface",
+          "Browser Web Desk + Claude/ChatGPT MCP + REST API",
+          "Microsoft Word desktop add-in + Associate web app"
+        ],
+        [
+          "Pricing & Entry Tier",
+          "1 complimentary review/month; $49.99 Pro unlimited",
+          "Quote-based per-seat pricing (sales demo / custom quote)"
+        ],
+        [
+          "Word Track Changes Output",
+          "Native OpenXML .docx (<w:del>/<w:ins>) downloadable anywhere",
+          "Inline Microsoft Word add-in redlines and suggestions"
+        ],
+        [
+          "Check Determinism",
+          "Deterministic commercial playbooks + missing-clause scan",
+          "Generative LLM drafting, review & market benchmarks"
+        ],
+        [
+          "Security Questionnaires & Diffs",
+          "Included SOC 2 / GDPR / HIPAA questionnaire desk & draft diff",
+          "Focused on contract drafting, review & multi-doc workflows"
+        ],
+        [
+          "Setup & Confidentiality",
+          "Zero login to start; ephemeral RAM only (zero retention)",
+          "Word add-in installation & account onboarding required"
+        ]
+      ],
+      "faqs": [
+        [
+          "Does ClauseGuard require installing a Microsoft Word add-in like Spellbook?",
+          "No. You can paste agreement text or upload a .docx directly in the ClauseGuard Web Desk, or run checks inside Claude and ChatGPT via Streamable HTTP MCP, and download a standard Word file with native Track Changes."
+        ],
+        [
+          "How does ClauseGuard pricing compare to Spellbook?",
+          "ClauseGuard offers 1 complimentary agreement review and .docx export per month with no login required, and a $49.99 Professional Plan for unlimited reviews, custom redlines, draft diffs, and security questionnaires. Spellbook uses quote-based per-seat pricing."
+        ],
+        [
+          "Does ClauseGuard store or train models on my contracts?",
+          "No. Agreements are processed strictly in ephemeral memory (RAM) with zero database persistence and zero AI model training (trains_on_customer_data: false)."
+        ],
+        [
+          "Is ClauseGuard legal advice?",
+          "No. ClauseGuard is an informational commercial checklist and Word Track Changes formatting utility, not a law firm or substitute for review by a licensed attorney."
+        ]
+      ]
+    },
+    {
+      "slug": "ironclad",
+      "name": "Ironclad",
+      "category": "Enterprise CLM Platform",
+      "headline": "ClauseGuard vs. Ironclad: Fast Commercial Playbook Redlines Without Enterprise CLM Overhead",
+      "metaTitle": "ClauseGuard vs. Ironclad | Fast .docx Redlines Without Enterprise CLM",
+      "metaDescription": "Compare ClauseGuard vs. Ironclad CLM: instant commercial playbook redlines, draft diffs & Word Track Changes for $49.99 without annual CLM implementation.",
+      "summary": "Ironclad is a full-lifecycle enterprise CLM suite built for multi-department approval routing, Salesforce/ERP sync, and persistent contract repositories. ClauseGuard focuses exclusively on rapid first-pass commercial playbook grading, native .docx Track Changes, draft-vs-draft diffs, and customer security questionnaires for $49.99 Pro (1 complimentary review/month).",
+      "keepWhen": "Keep Ironclad when you need company-wide CLM approval routing, a searchable contract repository, e-signature orchestration, and CRM/ERP integrations.",
+      "switchWhen": "Use ClauseGuard when you need fast third-party .docx redlining, draft diffs, and security questionnaire drafts without a multi-week CLM rollout or annual enterprise contract.",
+      "defaultPreset": "supercap_renewal",
+      "rows": [
+        [
+          "Primary Purpose",
+          "Focused commercial playbook redlines, draft diffs & security questionnaires",
+          "End-to-end enterprise Contract Lifecycle Management (CLM)"
+        ],
+        [
+          "Pricing & Commitment",
+          "1 free review/month; $49.99 Pro with zero annual lock-in",
+          "Custom annual enterprise CLM contracts + implementation fees"
+        ],
+        [
+          "Time to First Redline",
+          "Seconds in browser or Claude/ChatGPT MCP; zero onboarding",
+          "Multi-week workflow, playbook & template configuration"
+        ],
+        [
+          "Word Track Changes",
+          "Instant .docx export with native <w:del> and <w:ins> markup",
+          "In-platform CLM document editor & workflow redlining"
+        ],
+        [
+          "AI & Connector Model",
+          "Open OAuth 2.1 Streamable HTTP MCP for Claude & ChatGPT + REST",
+          "Ironclad AI / Jurist embedded inside the CLM suite"
+        ],
+        [
+          "Data Retention Posture",
+          "Stateless ephemeral RAM processing; zero contract repository",
+          "Persistent enterprise repository & audit trail"
+        ]
+      ],
+      "faqs": [
+        [
+          "Can ClauseGuard replace an enterprise CLM like Ironclad?",
+          "No, they solve different stages. Ironclad manages company-wide approvals, e-signatures, and contract repositories; ClauseGuard is a lightweight commercial redlining and questionnaire desk when you do not want enterprise CLM overhead."
+        ],
+        [
+          "Can teams using Ironclad still use ClauseGuard for quick intake checks?",
+          "Yes. Deal desks and founders can run incoming third-party MSAs, NDAs, or DPAs through ClauseGuard in seconds (1 free/month or $49.99 Pro) or directly inside Claude and ChatGPT via MCP."
+        ],
+        [
+          "How does ClauseGuard handle confidentiality compared to a persistent CLM?",
+          "ClauseGuard does not store agreements in a database. Text is evaluated in volatile memory and generated .docx artifacts sit only in a bounded 60-item in-memory ring buffer for immediate download."
+        ]
+      ]
+    },
+    {
+      "slug": "harvey",
+      "name": "Harvey AI",
+      "category": "Enterprise Legal AI Suite",
+      "headline": "ClauseGuard vs. Harvey AI: Self-Serve Playbook Checks ($49.99) vs. Enterprise Legal AI",
+      "metaTitle": "ClauseGuard vs. Harvey AI | Self-Serve Playbook Checks vs. Enterprise AI",
+      "metaDescription": "Compare ClauseGuard vs. Harvey AI: deterministic commercial clause grading, .docx Track Changes & MCP tools at $49.99 with zero seat minimums.",
+      "summary": "Harvey AI is an enterprise generative AI platform tailored for AmLaw firms and Fortune 500 legal departments running Vault document research and custom workflows. ClauseGuard is a self-serve commercial document comparison utility ($49.99 Pro, 1 free review/month, zero seat minimums) built for founders, operators, and deal desks.",
+      "keepWhen": "Keep Harvey AI when you are a large law firm or enterprise legal department running multi-document Vault due diligence and bespoke legal research workflows.",
+      "switchWhen": "Use ClauseGuard when you want reproducible commercial playbook comparisons, instant Word Track Changes, and $49.99 self-serve access with zero seat minimums.",
+      "defaultPreset": "predatory_msa",
+      "rows": [
+        [
+          "Target Buyer & Access",
+          "Self-serve Web Desk & MCP for founders, operators & counsel (0 seat minimums)",
+          "Sales-gated enterprise contracts for large law firms & enterprise legal"
+        ],
+        [
+          "Pricing Transparency",
+          "1 complimentary review/month; $49.99 Pro unlimited",
+          "Custom enterprise annual contracts with multi-seat minimums"
+        ],
+        [
+          "Core Capabilities",
+          "Playbook redlines (.docx), 2-draft diff & security questionnaire autofill",
+          "Broad legal research, Vault analysis, drafting & firm workflows"
+        ],
+        [
+          "Rule Reproducibility",
+          "Deterministic playbook patterns + exact severity & fallback wording",
+          "Generative enterprise LLM synthesis & custom workflows"
+        ],
+        [
+          "Assistant Ecosystem",
+          "Connects directly to your existing Claude & ChatGPT via MCP",
+          "Dedicated Harvey workspace & enterprise DMS integrations"
+        ],
+        [
+          "Scope Disclosure",
+          "Explicitly informational commercial checklist only (not legal advice)",
+          "Enterprise legal productivity platform for licensed legal teams"
+        ]
+      ],
+      "faqs": [
+        [
+          "Why use ClauseGuard instead of an enterprise suite like Harvey AI?",
+          "If you are a startup founder, procurement lead, or lean legal team that needs fast first-pass MSA/NDA/DPA redlines without enterprise procurement or seat minimums, ClauseGuard starts free (1/month) and caps at $49.99 Pro."
+        ],
+        [
+          "Does ClauseGuard use the same deterministic rules every time?",
+          "Yes. ClauseGuard's core playbook rules and missing-protection checks run deterministically against standardized commercial criteria, producing reproducible Track Changes wording."
+        ],
+        [
+          "Can I use ClauseGuard inside Claude or ChatGPT without switching apps?",
+          "Yes. ClauseGuard exposes Streamable HTTP MCP tools and a ChatGPT OpenAPI spec so you can run playbook comparisons and download .docx redlines from your existing AI workspace."
+        ]
+      ]
+    },
+    {
+      "slug": "juro",
+      "name": "Juro",
+      "category": "Browser-Based Contract Collaboration CLM",
+      "headline": "ClauseGuard vs. Juro: Third-Party .docx Track Changes vs. Browser-Native CLM",
+      "metaTitle": "ClauseGuard vs. Juro | Instant .docx Redlines vs. Volume-Based CLM",
+      "metaDescription": "Compare ClauseGuard vs. Juro: instant Word Track Changes redlines, draft comparisons & MCP connectors for $49.99 without annual contract volume tiers.",
+      "summary": "Juro is a browser-based collaborative contract workspace priced around annual contract volume for creating, negotiating, and e-signing templates in HTML. ClauseGuard specializes in reviewing incoming third-party Word (.docx) drafts and privacy addendums, exporting native Track Changes, and answering security questionnaires for $49.99 Pro (1 free review/month).",
+      "keepWhen": "Keep Juro when your team authors, approves, and e-signs its own outbound templates end-to-end inside a browser-native CLM workspace.",
+      "switchWhen": "Use ClauseGuard when counterparties send third-party .docx MSAs, NDAs, or DPAs and you need fast Track Changes markup, draft diffs, and security questionnaire drafts.",
+      "defaultPreset": "gdpr_dpa",
+      "rows": [
+        [
+          "Pricing Model",
+          "1 complimentary review/month; $49.99 Pro flat rate",
+          "Quote-based annual plans scaled by contract volume tiers"
+        ],
+        [
+          "Document Format Focus",
+          "Third-party .docx & pasted text -> native Word Track Changes (.docx)",
+          "Browser-native structured HTML contract templates & editor"
+        ],
+        [
+          "Counterparty Paper Workflow",
+          "Built specifically to grade & redline incoming vendor/customer paper",
+          "Optimized for self-serve outbound templates & browser negotiation"
+        ],
+        [
+          "Security Questionnaires",
+          "Built-in SOC 2 / GDPR / HIPAA questionnaire autofill desk",
+          "Contract lifecycle workflow, approvals & CRM sync"
+        ],
+        [
+          "MCP & AI Connectors",
+          "Native Claude & ChatGPT Streamable HTTP MCP + REST API",
+          "In-app Juro AI assistant inside the Juro workspace"
+        ],
+        [
+          "Storage & Lock-In",
+          "Zero storage lock-in; stateless RAM execution",
+          "Persistent hosted CLM contract repository & e-signature trail"
+        ]
+      ],
+      "faqs": [
+        [
+          "How does ClauseGuard differ from Juro on third-party Word contracts?",
+          "Juro shines when your team sends standardized templates from a browser editor. When a large enterprise counterparty insists on their own Microsoft Word (.docx) MSA or DPA, ClauseGuard grades it against your playbook and exports native Word Track Changes."
+        ],
+        [
+          "Are there annual contract volume caps on ClauseGuard Pro?",
+          "No. ClauseGuard's Professional Plan ($49.99) provides unlimited contract reviews, custom .docx exports, draft comparisons, and security questionnaire runs with no per-envelope volume tiers."
+        ],
+        [
+          "Can I compare two Word drafts returned by a counterparty?",
+          "Yes. ClauseGuard includes a dedicated Draft Comparison tool (both in the Web Desk and via MCP) that highlights material commercial shifts between your initial draft and returned markup."
+        ]
+      ]
+    }
+  ]
+}

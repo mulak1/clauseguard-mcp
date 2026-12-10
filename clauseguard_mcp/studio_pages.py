@@ -44,7 +44,17 @@ def _static_page_shell(title: str, body_html: str) -> str:
   </style>
 </head>
 <body>
-  <main>{body_html}</main>
+  <main>
+    <nav aria-label="Secondary navigation" style="display:flex;flex-wrap:wrap;gap:0.75rem 1.25rem;margin-bottom:0.75rem;font-size:0.92rem;">
+      <a href="/">Review Desk</a>
+      <a href="/compare">Compare Alternatives</a>
+      <a href="/about">About</a>
+      <a href="/docs">Documentation</a>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms</a>
+    </nav>
+    {body_html}
+  </main>
 </body>
 </html>"""
 

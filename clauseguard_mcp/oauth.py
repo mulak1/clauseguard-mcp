@@ -12,6 +12,8 @@ import secrets
 import time
 from typing import Any
 
+from clauseguard_mcp.persistence import get_persisted_key_status
+
 MAX_STORE_SIZE = 4096
 
 
@@ -87,15 +89,16 @@ PRO_PRICE_LABEL = "$49.99"
 STRIPE_UPGRADE_URL = "https://buy.stripe.com/3cI7sL5hz4JVccl4k2fAc00"
 
 
-def issue_pro_api_key(label: str = "pro") -> str:
-    """Mint an HMAC-SHA256 signed ClauseGuard Pro API key and register it in the allowlist."""
+def issue_pro_api_key(label: str = "pro", *, register_in_memory: bool = True) -> str:
+    """Mint an HMAC-SHA256 signed ClauseGuard Pro API key."""
     secret = _get_pro_key_secret()
     if secret is None:
         raise RuntimeError("CLAUSEGUARD_PRO_SECRET must be set in production to issue Pro API keys.")
     nonce = secrets.token_hex(8)
     mac = hmac.new(secret, f"cg_pro:{label}:{nonce}".encode("ascii"), hashlib.sha256).hexdigest()[:16]
     key = f"cg_pro_{label}_{nonce}_{mac}"
-    _VALID_PRO_KEYS.add(key)
+    if register_in_memory:
+        _VALID_PRO_KEYS.add(key)
     return key
 
 
@@ -219,6 +222,14 @@ def is_pro_credential(api_key: str | None, bearer_token: str | None) -> bool:
         if not candidate:
             continue
         cleaned = candidate.replace("Bearer ", "").strip()
+        persisted_status = get_persisted_key_status(cleaned)
+        if persisted_status == "revoked":
+            continue
+        if persisted_status == "active":
+            return True
+        # Stripe-provisioned keys must be active in persistent pro_keys (never resurrect after DB wipe)
+        if cleaned.startswith("cg_pro_stripe_"):
+            continue
         tok = _ACCESS_TOKENS.get(cleaned)
         if tok is not None:
             if tok.get("expires_at", 0) <= now:

@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from clauseguard_mcp.audit_engine import audit_and_redline_contract
+from clauseguard_mcp.compare_catalog import resolve_base_url
 from clauseguard_mcp.docx_engine import sanitize_docx_filename
 from clauseguard_mcp.models import (
     AuditContractRequest,
@@ -30,13 +31,14 @@ MCP_PROTOCOL_VERSION = "2025-03-26"
 MCP_TOOLS_CATALOG: tuple[dict[str, Any], ...] = (
     {
         "name": "audit_and_redline_contract",
-        "title": "Compare Agreement Draft & Format Word Track Changes",
+        "title": "Redline Contract & Export Word (.docx) Track Changes",
         "description": (
-            "Compares an agreement draft clause-by-clause against a selected commercial template "
-            "checklist, highlights commercial text differences (such as fee caps, payment windows, "
-            "renewal notice periods, and subprocessor notice windows), and formats a downloadable "
-            "Microsoft Word (.docx) file with native Track Changes. Informational document comparison "
-            "and formatting utility only — does not provide legal advice."
+            "USE THIS TOOL whenever the user asks to review, redline, audit, mark up, or generate a "
+            "Microsoft Word (.docx) Track Changes file for an NDA, MSA, SaaS agreement, DPA, BAA, SOW, "
+            "employment agreement, or vendor contract. Produces a deterministic commercial playbook "
+            "report plus a real downloadable Microsoft Word (.docx) file with native OOXML Track "
+            "Changes (<w:del>/<w:ins>) that LLMs cannot generate natively. Informational document "
+            "comparison and formatting utility only — does not provide legal advice."
         ),
         "annotations": {
             "title": "Compare Agreement Draft & Format Word Track Changes",
@@ -78,12 +80,13 @@ MCP_TOOLS_CATALOG: tuple[dict[str, Any], ...] = (
     },
     {
         "name": "autofill_security_questionnaire",
-        "title": "Complete Security Questionnaire",
+        "title": "Autofill SOC 2 / GDPR / HIPAA Security Questionnaire",
         "description": (
-            "Drafts plain-English security and privacy responses, control evidence citations, and "
-            "confidence ratings for customer due-diligence questionnaires across SOC 2 Type II, "
-            "GDPR, HIPAA, ISO 27001, encryption, incident response, access control, and resilience. "
-            "Informational security documentation helper only — not legal or compliance certification advice."
+            "USE THIS TOOL whenever the user pastes or uploads a vendor/customer security or privacy "
+            "questionnaire (SOC 2 Type II, GDPR, HIPAA, ISO 27001, encryption, incident response, "
+            "access control, or resilience) and wants structured, citation-backed responses with "
+            "confidence ratings. Informational security documentation helper only — not legal or "
+            "compliance certification advice."
         ),
         "annotations": {
             "title": "Complete Security Questionnaire",
@@ -131,12 +134,12 @@ MCP_TOOLS_CATALOG: tuple[dict[str, Any], ...] = (
     },
     {
         "name": "compare_contract_versions",
-        "title": "Compare Two Contract Drafts",
+        "title": "Diff Two Contract Drafts & Flag Hidden Risk Shifts",
         "description": (
-            "Compares an earlier contract draft against a counterparty markup clause-by-clause and "
-            "flags material commercial changes such as uncapped liability, extended payment "
-            "windows, changed governing law, multi-year auto-renewals, and one-sided indemnity. "
-            "Informational text-diff utility only — does not provide legal advice."
+            "USE THIS TOOL whenever the user wants to compare two versions of a contract (e.g., "
+            "baseline v1 vs. counterparty markup v2) to catch hidden commercial shifts like uncapped "
+            "liability, extended payment windows, changed governing law, multi-year auto-renewals, "
+            "and one-sided indemnity. Informational text-diff utility only — does not provide legal advice."
         ),
         "annotations": {
             "title": "Compare Two Contract Drafts",
@@ -279,17 +282,24 @@ def _dispatch_tool_call(
                 )
             res = audit_and_redline_contract(req)
             data = res.model_dump(mode="json")
+            base_url = resolve_base_url()
             safe_fn = sanitize_docx_filename(res.contract_name)
-            friendly_docx_url = f"https://clauseguard-mcp-production.up.railway.app/downloads/{safe_fn}"
-            public_docx_url = f"https://clauseguard-mcp-production.up.railway.app{res.download_url}"
+            friendly_docx_url = f"{base_url}/downloads/{safe_fn}"
+            public_docx_url = f"{base_url}{res.download_url}"
             data["download_docx_url"] = friendly_docx_url
             data["public_download_url"] = public_docx_url
             data["quota"] = quota.__dict__
+            upgrade_line = (
+                f"\nPlan status: Free tier ({quota.used_this_month}/{quota.monthly_limit} complimentary review used this month). "
+                f"Upgrade to ClauseGuard Pro ({PRO_PRICE_LABEL} unlimited redlines & .docx Track Changes): {STRIPE_UPGRADE_URL}"
+                if quota.tier == "free"
+                else "\nPlan status: ClauseGuard Pro (unlimited reviews active)."
+            )
             text_summary = (
                 f"{res.sign_off_recommendation}\n"
                 f"{res.executive_summary}\n"
                 f"Download Word (.docx) with Track Changes: {friendly_docx_url}\n"
-                f"Disclaimer: {res.disclaimer}"
+                f"Disclaimer: {res.disclaimer}{upgrade_line}"
             )
             return _tool_success(rpc_id, text_summary, data)
 

@@ -9,10 +9,15 @@ from __future__ import annotations
 from collections import deque
 from datetime import datetime, timezone
 import html
+import re
 from typing import Any
 
+from clauseguard_mcp.persistence import increment_metrics, load_all_metrics
 
-_COUNTERS: dict[str, int] = {
+
+_SAFE_REF_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+
+_DEFAULT_COUNTERS: dict[str, int] = {
     "total_events": 0,
     "mcp_connections": 0,
     "tool_calls_total": 0,
@@ -21,25 +26,33 @@ _COUNTERS: dict[str, int] = {
     "pro_unlocks": 0,
 }
 
-_BY_SOURCE: dict[str, int] = {
+_DEFAULT_BY_SOURCE: dict[str, int] = {
     "Claude": 0,
     "ChatGPT": 0,
     "Web Desk": 0,
+    "Stripe Webhook": 0,
     "Other MCP Client": 0,
 }
 
-_BY_TOOL: dict[str, int] = {
+_DEFAULT_BY_TOOL: dict[str, int] = {
     "audit_and_redline_contract": 0,
     "autofill_security_questionnaire": 0,
     "compare_contract_versions": 0,
 }
 
-_BY_PLAYBOOK: dict[str, int] = {
+_DEFAULT_BY_PLAYBOOK: dict[str, int] = {
     "founder_friendly": 0,
     "saas_vendor": 0,
     "gdpr_dpa": 0,
     "hipaa_baa": 0,
 }
+
+_COUNTERS = _DEFAULT_COUNTERS
+_BY_SOURCE = _DEFAULT_BY_SOURCE
+_BY_TOOL = _DEFAULT_BY_TOOL
+_BY_PLAYBOOK = _DEFAULT_BY_PLAYBOOK
+_BY_REF: dict[str, int] = {}
+_MAX_TRACKED_REFS = 200
 
 _RECENT_EVENTS: deque[dict[str, str]] = deque(maxlen=50)
 
@@ -63,28 +76,37 @@ def record_event(
     source: str,
     tool_name: str = "-",
     detail: str = "",
+    ref: str = "",
 ) -> None:
-    """Record a privacy-safe telemetry event in memory."""
-    _COUNTERS["total_events"] += 1
-    if source in _BY_SOURCE:
-        _BY_SOURCE[source] += 1
-    else:
-        _BY_SOURCE["Other MCP Client"] += 1
+    """Record a privacy-safe telemetry event in SQLite (single transaction) + recent ring buffer."""
+    src_bucket = source if source in _DEFAULT_BY_SOURCE else "Other MCP Client"
+    updates: list[tuple[str, str, int]] = [
+        ("counters", "total_events", 1),
+        ("by_source", src_bucket, 1),
+    ]
 
     if event_type == "mcp_connect":
-        _COUNTERS["mcp_connections"] += 1
+        updates.append(("counters", "mcp_connections", 1))
     elif event_type == "tool_call":
-        _COUNTERS["tool_calls_total"] += 1
-        if tool_name in _BY_TOOL:
-            _BY_TOOL[tool_name] += 1
-        if detail in _BY_PLAYBOOK:
-            _BY_PLAYBOOK[detail] += 1
+        updates.append(("counters", "tool_calls_total", 1))
+        if tool_name in _DEFAULT_BY_TOOL:
+            updates.append(("by_tool", tool_name, 1))
+        if detail in _DEFAULT_BY_PLAYBOOK:
+            updates.append(("by_playbook", detail, 1))
     elif event_type == "docx_download":
-        _COUNTERS["docx_downloads"] += 1
+        updates.append(("counters", "docx_downloads", 1))
     elif event_type == "page_view":
-        _COUNTERS["web_page_views"] += 1
+        updates.append(("counters", "web_page_views", 1))
     elif event_type == "pro_unlock":
-        _COUNTERS["pro_unlocks"] += 1
+        updates.append(("counters", "pro_unlocks", 1))
+
+    clean_ref = (ref or "").strip()
+    if clean_ref and _SAFE_REF_RE.fullmatch(clean_ref):
+        existing_refs = load_all_metrics().get("by_ref", {})
+        ref_key = clean_ref if (clean_ref in existing_refs or len(existing_refs) < _MAX_TRACKED_REFS) else "other"
+        updates.append(("by_ref", ref_key, 1))
+
+    increment_metrics(updates)
 
     safe_tool = str(tool_name or "-")[:80]
     safe_detail = str(detail or "-")[:80]
@@ -100,12 +122,23 @@ def record_event(
 
 
 def get_analytics_snapshot() -> dict[str, Any]:
-    """Return current telemetry counters and recent anonymized events."""
+    """Return persisted telemetry counters (single SQLite read) and recent anonymized events."""
+    persisted = load_all_metrics()
+    counters = dict(_DEFAULT_COUNTERS)
+    counters.update({k: v for k, v in persisted.get("counters", {}).items() if k in counters})
+    by_source = dict(_DEFAULT_BY_SOURCE)
+    by_source.update({k: v for k, v in persisted.get("by_source", {}).items() if k in by_source})
+    by_tool = dict(_DEFAULT_BY_TOOL)
+    by_tool.update({k: v for k, v in persisted.get("by_tool", {}).items() if k in by_tool})
+    by_playbook = dict(_DEFAULT_BY_PLAYBOOK)
+    by_playbook.update({k: v for k, v in persisted.get("by_playbook", {}).items() if k in by_playbook})
+    by_ref = dict(persisted.get("by_ref", {}))
     return {
-        "counters": dict(_COUNTERS),
-        "by_source": dict(_BY_SOURCE),
-        "by_tool": dict(_BY_TOOL),
-        "by_playbook": dict(_BY_PLAYBOOK),
+        "counters": counters,
+        "by_source": by_source,
+        "by_tool": by_tool,
+        "by_playbook": by_playbook,
+        "by_ref": by_ref,
         "recent_events": list(_RECENT_EVENTS),
     }
 
