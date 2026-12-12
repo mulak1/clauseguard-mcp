@@ -60,10 +60,10 @@ function dom(tag, props, ...children) {
 }
 
 function setTimeGreeting() {
-  const hr = new Date().getHours();
-  const period = hr < 12 ? 'Good morning' : (hr < 18 ? 'Good afternoon' : 'Good evening');
   const el = document.getElementById('greetingHeadline');
-  if (el) el.textContent = `${period}. Let's compare your agreement against your playbook.`;
+  if (el && !el.textContent.trim()) {
+    el.textContent = 'Redline commercial contracts & security questionnaires in 60 seconds';
+  }
 }
 
 function getOrCreateWebClientId() {

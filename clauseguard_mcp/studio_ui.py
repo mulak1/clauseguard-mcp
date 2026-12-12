@@ -37,7 +37,6 @@ def render_studio_html() -> str:
   </style>
 </head>
 <body>
-  <!-- Template catalog keys: Predatory Enterprise MSA | Unbalanced Mutual NDA | GDPR Vendor DPA | SOC2 Security Questionnaire | Which agreement are we reviewing today? | http://localhost:8792/mcp -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -76,7 +75,7 @@ def render_studio_html() -> str:
 
   <main class="shell">
     <section class="editorial-greeting-block">
-      <h1 id="greetingHeadline">Good morning. Let's review your agreement.</h1>
+      <h1 id="greetingHeadline">Redline commercial contracts &amp; security questionnaires in 60 seconds</h1>
       <p class="greeting-subline" id="contextualStepGreeting">
         Welcome to your Contract Review Desk. Select a sample agreement, upload a Microsoft Word (.docx) file, or customize your negotiation standard below.
       </p>

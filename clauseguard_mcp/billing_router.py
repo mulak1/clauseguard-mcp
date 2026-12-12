@@ -116,10 +116,16 @@ async def stripe_webhook_endpoint(request: Request) -> JSONResponse:
         payment_status = str(data_obj.get("payment_status", "")).lower()
         session_id = str(data_obj.get("id", "")).strip()
         payment_intent = str(data_obj.get("payment_intent") or "").strip()
-        if payment_status != "paid" or not session_id:
+        currency = str(data_obj.get("currency") or "").strip().lower()
+        raw_amount = data_obj.get("amount_total")
+        try:
+            amount_total = -1 if isinstance(raw_amount, bool) or raw_amount is None else int(raw_amount)
+        except (TypeError, ValueError):
+            amount_total = -1
+        if payment_status != "paid" or not session_id or currency != "usd" or amount_total < 4999:
             return JSONResponse(
                 status_code=200,
-                content={"received": True, "ignored": "unpaid_or_missing_session"},
+                content={"received": True, "ignored": "unpaid_or_underpaid_or_non_usd"},
             )
         try:
             api_key = issue_pro_api_key("stripe", register_in_memory=False)

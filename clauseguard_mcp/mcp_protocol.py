@@ -19,6 +19,7 @@ from clauseguard_mcp.oauth import (
     STRIPE_UPGRADE_URL,
     _is_prod_runtime,
     check_and_consume_quota,
+    is_pro_credential,
 )
 from clauseguard_mcp.questionnaire_engine import (
     autofill_security_questionnaire,
@@ -303,6 +304,10 @@ def _dispatch_tool_call(
                 f"Download Word (.docx) with Track Changes: {friendly_docx_url}\n"
                 f"Disclaimer: {res.disclaimer}"
             )
+            if quota.tier == "free":
+                callout, upgrade_meta = build_mcp_pro_upgrade("audit_and_redline_contract", quota.__dict__)
+                text_summary += callout
+                data["pro_upgrade"] = upgrade_meta
             return _tool_success(rpc_id, text_summary, data)
 
         if tool_name == "autofill_security_questionnaire":
@@ -321,6 +326,10 @@ def _dispatch_tool_call(
                 f"items for {res_q.company_name} (avg confidence: {res_q.average_confidence:.0%}). "
                 "Informational security documentation draft only — verify against your organization's current audit reports."
             )
+            if not is_pro_credential(effective_key, bearer_token):
+                callout_q, upgrade_q = build_mcp_pro_upgrade("autofill_security_questionnaire")
+                text_q += callout_q
+                data_q["pro_upgrade"] = upgrade_q
             return _tool_success(rpc_id, text_q, data_q)
 
         if tool_name == "compare_contract_versions":
@@ -334,15 +343,48 @@ def _dispatch_tool_call(
             data_c["disclaimer"] = (
                 "Informational Document Diff Only — Not Legal Advice: Review all draft changes with qualified legal counsel."
             )
-            return _tool_success(
-                rpc_id,
-                f"{res_c.summary} (Informational comparison only — not legal advice.)",
-                data_c,
-            )
+            text_c = f"{res_c.summary} (Informational comparison only — not legal advice.)"
+            if not is_pro_credential(effective_key, bearer_token):
+                callout_c, upgrade_c = build_mcp_pro_upgrade("compare_contract_versions")
+                text_c += callout_c
+                data_c["pro_upgrade"] = upgrade_c
+            return _tool_success(rpc_id, text_c, data_c)
 
         return _rpc_error(rpc_id, -32602, f"Unknown MCP tool: {tool_name}")
     except (ValidationError, ValueError) as exc:
         return _rpc_error(rpc_id, -32602, f"Invalid tool arguments: {exc}")
+
+
+def build_mcp_pro_upgrade(
+    tool_name: str, quota_dict: dict[str, Any] | None = None
+) -> tuple[str, dict[str, Any]]:
+    """Return a concise non-breaking Pro upgrade callout and metadata block for free MCP calls."""
+    ref_slug = f"mcp_{tool_name}"[:64]
+    checkout_url = f"{STRIPE_UPGRADE_URL}?client_reference_id={ref_slug}"
+    quota_note = ""
+    if quota_dict and quota_dict.get("monthly_limit"):
+        quota_note = (
+            f" ({quota_dict.get('used_this_month', 1)}/{quota_dict['monthly_limit']} "
+            "free monthly contract review used)"
+        )
+    callout = (
+        f"\n\n---\n"
+        f"ClauseGuard Pro ({PRO_PRICE_LABEL}/mo){quota_note}: Unlock unlimited Microsoft Word (.docx) "
+        f"Track Changes redline exports, all commercial playbook packs (MSA, NDA, GDPR DPA, HIPAA BAA), "
+        f"and unlimited draft diffs & security questionnaires: {checkout_url}"
+    )
+    meta: dict[str, Any] = {
+        "tier": "free",
+        "plan": f"ClauseGuard Professional ({PRO_PRICE_LABEL}/mo)",
+        "price_monthly_usd": 49.99,
+        "checkout_url": checkout_url,
+        "features": [
+            "Unlimited Microsoft Word (.docx) Track Changes redline exports",
+            "Full commercial playbook packs (Founder/Buyer, SaaS Vendor, GDPR DPA, HIPAA BAA)",
+            "Unlimited contract draft comparisons & SOC 2 / GDPR / HIPAA questionnaire autofills",
+        ],
+    }
+    return callout, meta
 
 
 def _tool_success(rpc_id: Any, summary_text: str, structured: dict[str, Any]) -> dict[str, Any]:

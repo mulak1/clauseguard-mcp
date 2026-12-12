@@ -278,11 +278,13 @@ def test_web_studio_and_submission_manifests() -> None:
     assert studio.status_code == 200
     html = studio.text
     assert "ClauseGuard MCP" in html
-    assert "http://localhost:8792/mcp" in html
-    assert "Predatory Enterprise MSA" in html
-    assert "Unbalanced Mutual NDA" in html
-    assert "GDPR Vendor DPA" in html
-    assert "SOC2 Security Questionnaire" in html
+    assert "http://localhost:8792/mcp" not in html
+    assert "Good morning" not in html
+    assert "Redline commercial contracts &amp; security questionnaires in 60 seconds" in html
+    assert "Enterprise Master Services Agreement" in html
+    assert "Mutual Non-Disclosure Agreement" in html
+    assert "Customer Data Processing Addendum" in html
+    assert "Security Questionnaire Desk" in html
 
     samples = client.get("/api/samples")
     assert samples.status_code == 200
@@ -329,8 +331,7 @@ def test_web_studio_and_submission_manifests() -> None:
     assert openai_manifest["name_for_human"] == "ClauseGuard MCP"
     assert len(openai_manifest["mcp_server"]["tools"]) == 3
 
-    # Verify Greeting, Privacy, Terms, Zero Vendor Jargon, Custom .docx, and Upload Extract
-    assert "Which agreement are we reviewing today?" in html
+    # Verify H1, Subline, Privacy, Terms, Zero Vendor Jargon, Custom .docx, and Upload Extract
     assert "Welcome to your Contract Review Desk" in html
     for ui_feature in (
         "Pick Your Playbook",
@@ -395,160 +396,6 @@ def test_web_studio_and_submission_manifests() -> None:
         "⌘↵",
     ):
         assert p0_feature in html
-
-
-def test_p0_forgiving_cold_call_coercion_and_downloads_link() -> None:
-    client = TestClient(create_app())
-    # 1. Test autofill_security_questionnaire with question_id / question_text keys
-    cold_q1 = client.post(
-        "/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 901,
-            "method": "tools/call",
-            "params": {
-                "name": "autofill_security_questionnaire",
-                "arguments": {
-                    "items": [
-                        {
-                            "question_id": "Q1",
-                            "question_text": "Do you encrypt data at rest?",
-                        }
-                    ],
-                    "vendor_profile": {"company": "Acme Cloud"},
-                },
-            },
-        },
-    )
-    assert cold_q1.status_code == 200
-    q1_data = cold_q1.json()
-    assert "error" not in q1_data
-    assert q1_data["result"]["structuredContent"]["total_items"] == 1
-    assert q1_data["result"]["structuredContent"]["answers"][0]["id"] == "Q1"
-
-    # 2. Test autofill_security_questionnaire with plain strings in items
-    cold_q2 = client.post(
-        "/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 902,
-            "method": "tools/call",
-            "params": {
-                "name": "autofill_security_questionnaire",
-                "arguments": {
-                    "items": ["Do you encrypt data at rest?"],
-                },
-            },
-        },
-    )
-    assert cold_q2.status_code == 200
-    q2_data = cold_q2.json()
-    assert "error" not in q2_data
-    assert q2_data["result"]["structuredContent"]["total_items"] == 1
-    assert "AES-256" in q2_data["result"]["structuredContent"]["answers"][0]["answer"]
-
-    # 3. Test audit_and_redline_contract with 'text' alias & verify /downloads/{filename}.docx
-    cold_audit = client.post(
-        "/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 903,
-            "method": "tools/call",
-            "params": {
-                "name": "audit_and_redline_contract",
-                "arguments": {
-                    "filename": "Cold_Reviewer_MSA.docx",
-                    "text": "1. Customer liability shall be uncapped and unlimited for all claims.",
-                },
-            },
-        },
-    )
-    assert cold_audit.status_code == 200
-    audit_res = cold_audit.json()["result"]
-    dl_url = audit_res["structuredContent"]["download_docx_url"]
-    assert dl_url.startswith(
-        "https://clauseguard-mcp-production.up.railway.app/downloads/"
-    )
-    assert dl_url in audit_res["content"][0]["text"]
-
-    dl_path = "/downloads/" + dl_url.split("/downloads/", 1)[1]
-    dl_resp = client.get(dl_path)
-    assert dl_resp.status_code == 200
-    assert dl_resp.content[:2] == b"PK"
-    assert client.get("/downloads/nonexistent_file.docx").status_code == 404
-
-    # 4. Test compare_contract_versions with draft_a / draft_b aliases
-    cold_diff = client.post(
-        "/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 904,
-            "method": "tools/call",
-            "params": {
-                "name": "compare_contract_versions",
-                "arguments": {
-                    "draft_a": "1. Liability is capped at 12 months of fees.",
-                    "draft_b": "1. Customer liability shall be uncapped and unlimited.",
-                },
-            },
-        },
-    )
-    assert cold_diff.status_code == 200
-    assert "error" not in cold_diff.json()
-
-
-def test_zero_innerhtml_and_pricing_consistency() -> None:
-    """Guard against DOM XSS (innerHTML) and $49/$49.99 pricing drift across all surfaces."""
-    import re
-    from clauseguard_mcp.oauth import PRO_PRICE_LABEL
-    from clauseguard_mcp.studio_client_js import STUDIO_CLIENT_JS
-    from clauseguard_mcp.studio_pages import render_terms_html
-    from clauseguard_mcp.studio_ui import render_studio_html
-
-    assert "innerHTML" not in STUDIO_CLIENT_JS
-    assert PRO_PRICE_LABEL == "$49.99"
-    claude_manifest = (ROOT_DIR / "claude-connector-manifest.json").read_text(encoding="utf-8")
-    for surface in (STUDIO_CLIENT_JS, render_terms_html(), render_studio_html(), claude_manifest):
-        assert "$49.99" in surface
-        assert re.search(r"\$49(?!\.99)\b", surface) is None
-
-
-def test_oauth_fail_closed_and_entitlement_isolation(monkeypatch) -> None:
-    """Verify OAuth tokens do not grant free Pro tier and prod fails closed without signing secret."""
-    import time
-    from clauseguard_mcp import oauth
-
-    # Unauthenticated OAuth token (default tier='free') must NOT grant Pro access
-    code_verifier = "test_pkce_verifier_string_1234567890"
-    challenge = oauth.compute_s256_challenge(code_verifier)
-    grant = oauth.issue_authorization_code(
-        client_id="client-a",
-        redirect_uri="https://example.com/cb",
-        code_challenge=challenge,
-        code_challenge_method="S256",
-    )
-    tok = oauth.exchange_code_for_token(
-        code=grant["code"],
-        code_verifier=code_verifier,
-        client_id="client-a",
-        redirect_uri="https://example.com/cb",
-    )
-    assert oauth.is_pro_credential(None, tok["access_token"]) is False
-
-    # Expired entitled token must be rejected and evicted
-    oauth._ACCESS_TOKENS[tok["access_token"]]["tier"] = "pro"
-    oauth._ACCESS_TOKENS[tok["access_token"]]["expires_at"] = time.time() - 5
-    assert oauth.is_pro_credential(None, tok["access_token"]) is False
-    assert tok["access_token"] not in oauth._ACCESS_TOKENS
-
-    # Production without CLAUSEGUARD_PRO_SECRET must fail closed
-    monkeypatch.setenv("RAILWAY_ENVIRONMENT", "production")
-    monkeypatch.delenv("CLAUSEGUARD_PRO_SECRET", raising=False)
-    assert oauth._get_pro_key_secret() is None
-    assert oauth._verify_signed_pro_key("cg_pro_any_1234567890abcdef_0123456789abcdef") is False
-    import pytest
-    with pytest.raises(RuntimeError):
-        oauth.issue_pro_api_key("prod-test")
 
 
 

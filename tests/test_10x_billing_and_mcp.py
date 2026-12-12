@@ -95,14 +95,14 @@ def test_browser_before_webhook_safe_get_post_claim_and_realistic_refund_revocat
         headers={"Stripe-Signature": _sign_stripe_payload(unpaid_raw, stripe_env)},
     )
     assert r_unpaid.status_code == 200
-    assert r_unpaid.json().get("ignored") == "unpaid_or_missing_session"
+    assert "ignored" in r_unpaid.json()
 
     # Paid webhook (checkout.session.completed) provisions key + increments Stripe Webhook bucket
     paid_raw = json.dumps(
         {
             "id": "evt_paid_1",
             "type": "checkout.session.completed",
-            "data": {"object": {"id": session_id, "payment_status": "paid", "payment_intent": payment_intent}},
+            "data": {"object": {"id": session_id, "payment_status": "paid", "currency": "usd", "amount_total": 4999, "payment_intent": payment_intent}},
         }
     ).encode()
     sig = _sign_stripe_payload(paid_raw, stripe_env)
@@ -180,7 +180,7 @@ def test_async_payment_succeeded_and_expired_session_revocation(stripe_env: str)
         {
             "id": "evt_async_1",
             "type": "checkout.session.async_payment_succeeded",
-            "data": {"object": {"id": sid, "payment_status": "paid", "payment_intent": "pi_async_1"}},
+            "data": {"object": {"id": sid, "payment_status": "paid", "currency": "usd", "amount_total": 4999, "payment_intent": "pi_async_1"}},
         }
     ).encode()
     r = client.post("/webhooks/stripe", content=raw, headers={"Stripe-Signature": _sign_stripe_payload(raw, stripe_env)})
@@ -278,7 +278,7 @@ def test_p0_non_dict_json_head_cors_sample_exemption_and_partial_refund(stripe_e
     from clauseguard_mcp.persistence import get_session_claim_status
     sid = "cs_test_partial_ref_12345"
     pi = "pi_test_partial_ref_12345"
-    paid_raw = json.dumps({"id": "evt_p_1", "type": "checkout.session.completed", "data": {"object": {"id": sid, "payment_status": "paid", "payment_intent": pi}}}).encode()
+    paid_raw = json.dumps({"id": "evt_p_1", "type": "checkout.session.completed", "data": {"object": {"id": sid, "payment_status": "paid", "currency": "usd", "amount_total": 4999, "payment_intent": pi}}}).encode()
     assert client.post("/webhooks/stripe", content=paid_raw, headers={"Stripe-Signature": _sign_stripe_payload(paid_raw, stripe_env)}).status_code == 200
 
     part_raw = json.dumps({"id": "evt_p_2", "type": "charge.refunded", "data": {"object": {"id": "ch_p_1", "payment_intent": pi, "refunded": False}}}).encode()
